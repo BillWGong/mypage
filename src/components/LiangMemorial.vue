@@ -1,9 +1,11 @@
 <script setup>
 import { nextTick, onMounted, onUnmounted, ref } from 'vue'
+import memorialPhoto from './liang-memorial.png'
 
 const expiresAt = Date.parse('2026-12-25T00:00:00+08:00')
 const sessionKey = 'billw:liang-memorial-seen'
 const fundraiser = 'https://www.gofundme.com/f/help-liang-jiecais-family-after-the-brutal-brooklyn-subway'
+const photoSource = 'https://www.thepaper.cn/newsDetail_forward_34653642'
 const report = 'https://www.thepaper.cn/newsDetail_forward_34669748'
 const visible = ref(Date.now() < expiresAt)
 const dialog = ref(null)
@@ -50,6 +52,9 @@ onUnmounted(() => {
     <p class="memorial-kicker" lang="en">In memoriam</p>
     <h2 id="liang-title">Remembering Jacky Liang</h2>
     <p>Jacky Liang (Liang Jie Cai) was a chef who died on December 4, 2026, after an attack on the subway in Brooklyn. We remember him and extend our condolences to his family.</p>
+    <a class="memorial-photo" :href="photoSource" aria-label="Photo source: Jackson Wang’s tribute via The Paper">
+      <img :src="memorialPhoto" width="635" height="1104" alt="Black-and-white memorial portrait of Jacky Liang">
+    </a>
     <div class="memorial-actions">
       <button type="button" class="memorial-button" @click="openMemorial">Open memorial</button>
       <a :href="fundraiser">Donate on GoFundMe ↗</a>
@@ -58,6 +63,9 @@ onUnmounted(() => {
     <dialog ref="dialog" class="memorial-dialog" aria-labelledby="liang-dialog-title" aria-describedby="liang-dialog-description">
       <p class="memorial-kicker" lang="en">In memory of Jacky Liang</p>
       <h2 id="liang-dialog-title">A moment of silence for Jacky Liang</h2>
+      <a class="memorial-photo" :href="photoSource" aria-label="Photo source: Jackson Wang’s tribute via The Paper">
+        <img :src="memorialPhoto" width="635" height="1104" alt="Black-and-white memorial portrait of Jacky Liang">
+      </a>
       <p id="liang-dialog-description">Please take a moment to remember Jacky Liang and keep his family in your thoughts.</p>
       <p>If you’d like to help, his cousin Jiming Wu’s GoFundMe explains how donations support the family’s travel and living expenses.</p>
       <div class="memorial-actions">
@@ -85,6 +93,8 @@ onUnmounted(() => {
 .memorial h2 { color: var(--text); font-size: 23px; font-style: normal; font-weight: 600; }
 .memorial-kicker { color: var(--muted); font-size: 13px; font-style: italic; }
 .memorial h2 + p, .memorial-dialog p + p { margin-top: .55em; }
+.memorial-photo { display: block; width: fit-content; margin: 12px 0; }
+.memorial-photo img { display: block; width: auto; height: min(220px, 28vh); max-width: 100%; object-fit: contain; border-radius: 4px; }
 .memorial-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; margin-top: 14px; }
 .memorial-actions a { text-decoration-color: currentColor; }
 
