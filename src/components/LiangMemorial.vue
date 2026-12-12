@@ -46,26 +46,26 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <section v-if="visible" class="memorial" lang="zh-CN" aria-labelledby="liang-title">
+  <section v-if="visible" class="memorial" lang="en" aria-labelledby="liang-title">
     <p class="memorial-kicker" lang="en">In memoriam</p>
-    <h2 id="liang-title">悼念梁杰财</h2>
-    <p>梁杰财生前是一名厨师，在纽约布鲁克林地铁遇袭后，于 2026 年 12 月 4 日离世。谨致哀思，愿他的家人得到关怀与支持。</p>
+    <h2 id="liang-title">Remembering Jacky Liang</h2>
+    <p>Jacky Liang (Liang Jie Cai) was a chef who died on December 4, 2026, after an attack on the subway in Brooklyn. We remember him and extend our condolences to his family.</p>
     <div class="memorial-actions">
-      <button type="button" class="memorial-button" @click="openMemorial">打开纪念弹窗</button>
-      <a :href="fundraiser">前往 GoFundMe 捐款 ↗</a>
+      <button type="button" class="memorial-button" @click="openMemorial">Open memorial</button>
+      <a :href="fundraiser">Donate on GoFundMe ↗</a>
     </div>
 
     <dialog ref="dialog" class="memorial-dialog" aria-labelledby="liang-dialog-title" aria-describedby="liang-dialog-description">
       <p class="memorial-kicker" lang="en">In memory of Jacky Liang</p>
-      <h2 id="liang-dialog-title">为梁杰财默哀</h2>
-      <p id="liang-dialog-description">愿我们停留片刻，记住梁杰财，并向他的家人致以慰问。</p>
-      <p>如愿提供帮助，可前往其亲属 Jiming Wu 发起的 GoFundMe 筹款页面，了解善款如何支持家人的出行与生活。</p>
+      <h2 id="liang-dialog-title">A moment of silence for Jacky Liang</h2>
+      <p id="liang-dialog-description">Please take a moment to remember Jacky Liang and keep his family in your thoughts.</p>
+      <p>If you’d like to help, his cousin Jiming Wu’s GoFundMe explains how donations support the family’s travel and living expenses.</p>
       <div class="memorial-actions">
-        <a :href="fundraiser">前往 GoFundMe 捐款 ↗</a>
-        <a :href="report">查看相关报道 ↗</a>
+        <a :href="fundraiser">Donate on GoFundMe ↗</a>
+        <a :href="report">Read the coverage (Chinese) ↗</a>
       </div>
       <form method="dialog">
-        <button class="memorial-button" autofocus>关闭</button>
+        <button class="memorial-button" autofocus>Close</button>
       </form>
     </dialog>
   </section>
