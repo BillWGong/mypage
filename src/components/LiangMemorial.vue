@@ -1,11 +1,11 @@
 <script setup>
 import { nextTick, onMounted, onUnmounted, ref } from 'vue'
-import memorialPhoto from './liang-memorial.png'
+import memorialPhoto from './liang-memorial.jpg'
 
 const expiresAt = Date.parse('2026-12-25T00:00:00+08:00')
 const sessionKey = 'billw:liang-memorial-seen'
 const fundraiser = 'https://www.gofundme.com/f/help-liang-jiecais-family-after-the-brutal-brooklyn-subway'
-const photoSource = 'https://www.thepaper.cn/newsDetail_forward_34653642'
+const photoSource = 'https://kstationtv.com/2026/12/10/news-from-jackson-wang-to-ningning-asian-artists-and-k-pop-stars-speak-out-after-the-death-of-jacky-liang-in-new-york/?lang=en'
 const report = 'https://www.thepaper.cn/newsDetail_forward_34669748'
 const visible = ref(Date.now() < expiresAt)
 const dialog = ref(null)
@@ -52,8 +52,8 @@ onUnmounted(() => {
     <p class="memorial-kicker" lang="en">In memoriam</p>
     <h2 id="liang-title">Remembering Jacky Liang</h2>
     <p>Jacky Liang (Liang Jie Cai) was a chef who died on December 4, 2026, after an attack on the subway in Brooklyn. We remember him and extend our condolences to his family.</p>
-    <a class="memorial-photo" :href="photoSource" aria-label="Photo source: Jackson Wang’s tribute via The Paper">
-      <img :src="memorialPhoto" width="635" height="1104" alt="Black-and-white memorial portrait of Jacky Liang">
+    <a class="memorial-photo" :href="photoSource" aria-label="Memorial image source: Kstation TV">
+      <img :src="memorialPhoto" width="428" height="467" alt="Black-and-white memorial portrait of Jacky Liang">
     </a>
     <div class="memorial-actions">
       <button type="button" class="memorial-button" @click="openMemorial">Open memorial</button>
@@ -63,8 +63,8 @@ onUnmounted(() => {
     <dialog ref="dialog" class="memorial-dialog" aria-labelledby="liang-dialog-title" aria-describedby="liang-dialog-description">
       <p class="memorial-kicker" lang="en">In memory of Jacky Liang</p>
       <h2 id="liang-dialog-title">A moment of silence for Jacky Liang</h2>
-      <a class="memorial-photo" :href="photoSource" aria-label="Photo source: Jackson Wang’s tribute via The Paper">
-        <img :src="memorialPhoto" width="635" height="1104" alt="Black-and-white memorial portrait of Jacky Liang">
+      <a class="memorial-photo" :href="photoSource" aria-label="Memorial image source: Kstation TV">
+        <img :src="memorialPhoto" width="428" height="467" alt="Black-and-white memorial portrait of Jacky Liang">
       </a>
       <p id="liang-dialog-description">Please take a moment to remember Jacky Liang and keep his family in your thoughts.</p>
       <p>If you’d like to help, his cousin Jiming Wu’s GoFundMe explains how donations support the family’s travel and living expenses.</p>
