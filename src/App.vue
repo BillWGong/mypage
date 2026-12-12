@@ -1,6 +1,7 @@
 <script setup>
 import avatar1x from '../avatar-152.jpg'
 import avatar2x from '../avatar-304.jpg'
+import LiangMemorial from './components/LiangMemorial.vue'
 import PageIcon from './components/PageIcon.vue'
 import ThemeSwitcher from './components/ThemeSwitcher.vue'
 
@@ -65,6 +66,8 @@ const projects = [
           <p>I'm <strong>BillW Gong</strong>, teenager and developer based in <strong>Shenzhen, China</strong>. I build open-source tools for developers and creators.</p>
           <p>I found my way into programming through hackathons, as an early contributor at <span class="quiet-emphasis">PolarisHackathon</span>. These days, I’m exploring better tools and small ideas on the web.</p>
         </div>
+
+        <LiangMemorial />
 
         <dl class="facts">
           <div v-for="fact in facts" :key="fact.label" class="fact-row">
