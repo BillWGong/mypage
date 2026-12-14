@@ -166,6 +166,12 @@ html[data-theme='dark'] .gh-card .gh-card-dark { opacity: 1; }
 .essay-body li + li { margin-top: .45em; }
 .essay-body li::before { content: '—'; position: absolute; left: 0; color: var(--accent); }
 .essay-body blockquote { margin: 1.6em 0; padding: 2px 0 2px 20px; border-left: 2px solid var(--accent); color: var(--muted); }
+.essay-footer { display: block; max-width: 38rem; margin: 46px auto 0; padding-top: 22px; border-top: 1px solid var(--line); font-family: system-ui, sans-serif; font-size: 13px; line-height: 1.7; }
+.essay-also { color: var(--muted); }
+.essay-also a { color: var(--text); text-decoration-color: var(--line); }
+.essay-also a:hover { color: var(--accent); }
+.essay-also-separator { margin: 0 6px; color: var(--muted); }
+.essay-archive { margin-top: 8px; color: var(--muted); font-size: 12px; }
 .essay-zh .essay-header h1, .essay-zh .essay-body { font-family: 'Spectral', 'Songti SC', 'STSong', 'Noto Serif SC', Georgia, serif; }
 .essay-zh .essay-body { font-size: 18px; line-height: 1.95; }
 .not-found { padding: 40px 0 64px; }

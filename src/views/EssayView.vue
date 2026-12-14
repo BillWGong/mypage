@@ -64,6 +64,17 @@ watchEffect(() => applyHead(essay.value ? essay.value.head : notFoundHead))
     </figure>
 
     <section class="essay-body" v-html="essay.html"></section>
+
+    <footer class="essay-footer" lang="en">
+      <p v-if="essay.externalLinks.length" class="essay-also">
+        Also published on
+        <template v-for="(link, index) in essay.externalLinks" :key="link.url">
+          <span v-if="index" class="essay-also-separator" aria-hidden="true">·</span>
+          <a :href="link.url">{{ link.label }}</a>
+        </template>
+      </p>
+      <p class="essay-archive">This is the official archived edition of this essay, with the complete text available in HTML and Markdown.</p>
+    </footer>
   </article>
 
   <div v-else class="not-found">

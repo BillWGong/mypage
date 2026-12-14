@@ -2,13 +2,14 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { AUTHOR, ESSAYS_PATH, FEED_PATH, SITE_URL, loadEssays } from './essays.js'
+import { homeHead } from '../src/lib/head.js'
 
 const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const distDir = path.join(projectRoot, 'dist')
 const ssrDir = path.join(projectRoot, 'dist-ssr')
 
 const { render } = await import(pathToFileURL(path.join(ssrDir, 'entry-server.js')).href)
-const { essays, indexHead } = loadEssays()
+const { essays, works, indexHead } = loadEssays()
 
 const template = fs.readFileSync(path.join(distDir, 'index.html'), 'utf8')
 const seoPattern = /<!-- seo -->[\s\S]*?<!-- \/seo -->/
@@ -29,6 +30,11 @@ function renderHead(head) {
 
   if (head.description) tags.push(`<meta name="description" content="${escapeHtml(head.description)}" />`)
   if (head.canonical) tags.push(`<link rel="canonical" href="${escapeHtml(head.canonical)}" />`)
+  if (head.markdown) {
+    tags.push(
+      `<link rel="alternate" type="text/markdown" href="${escapeHtml(head.markdown)}" title="Markdown" />`,
+    )
+  }
   for (const alternate of head.alternates ?? []) {
     tags.push(
       `<link rel="alternate" hreflang="${escapeHtml(alternate.hreflang)}" href="${escapeHtml(alternate.href)}" />`,
@@ -81,6 +87,7 @@ function writeFile(relativePath, contents) {
 }
 
 const pages = [
+  { url: '/', head: homeHead, output: 'index.html' },
   { url: ESSAYS_PATH, head: indexHead, output: 'essays/index.html' },
   ...essays.map((essay) => ({
     url: essay.path,
@@ -143,7 +150,7 @@ writeFile(FEED_PATH.slice(1), feed)
 const sitemapEntries = [
   `  <url>
     <loc>${SITE_URL}/</loc>
-    <lastmod>2026-11-04</lastmod>
+    <lastmod>${latestUpdate}</lastmod>
     <changefreq>monthly</changefreq>
     <priority>1.0</priority>
   </url>`,
@@ -179,32 +186,103 @@ ${sitemapEntries.join('\n')}
 
 writeFile('sitemap.xml', sitemap)
 
-const essayLines = essays
-  .map(
-    (essay) => `- [${essay.title}](${SITE_URL}${essay.path}): ${
-      essay.language === 'zh' ? 'Simplified Chinese edition' : 'English edition'
-    }, published ${essay.publishedAt}.
-  - [Markdown](${essay.markdownUrl})`,
+function editionLabel(essay) {
+  return essay.language === 'zh' ? 'Simplified Chinese edition' : 'English edition'
+}
+
+const llmsEssayLines = essays
+  .map((essay) =>
+    [
+      `- ${SITE_URL}${essay.path}: ${editionLabel(essay)}, complete article.`,
+      `  - Markdown: ${essay.markdownUrl}`,
+      ...essay.externalLinks.map((link) => `  - Also published on ${link.label}: ${link.url}`),
+    ].join('\n'),
+  )
+  .join('\n')
+
+const externalLines = essays
+  .flatMap((essay) =>
+    essay.externalLinks.map((link) => `- ${link.url} — ${editionLabel(essay)}, ${link.label}.`),
   )
   .join('\n')
 
 const llms = `# ${AUTHOR}
 
-> ${AUTHOR} is a developer in Shenzhen, China. He builds open-source tools for developers and creators and writes occasional essays about work, memory, and the parts of a project worth doing again.
+> Official personal website of BillW Gong, containing projects and original essays.
 
 ## Pages
 
 - [Home](${SITE_URL}/): Personal site, projects, and contact details.
 - [Essays](${SITE_URL}${ESSAYS_PATH}): All essays, with English and Simplified Chinese editions.
 - [Essays RSS feed](${SITE_URL}${FEED_PATH}): Single feed covering every essay version.
+- [Essay index (JSON)](${SITE_URL}${ESSAYS_PATH}/index.json): Machine-readable map of every edition, its Markdown file and external publications.
 
 ## Essays
 
-${essayLines}
+${llmsEssayLines}
+
+## External publications
+
+${externalLines}
+
+## Full text
+
+- ${SITE_URL}/llms-full.txt: Complete public essay texts with official, Markdown and external URLs.
 `
 
 writeFile('llms.txt', llms)
 
+const llmsFullSections = essays.map((essay) => {
+  const metaLines = [
+    `- Language: ${essay.htmlLang}`,
+    `- Official URL: ${SITE_URL}${essay.path}`,
+    `- Markdown: ${essay.markdownUrl}`,
+    `- Published: ${essay.publishedAt}`,
+  ]
+
+  if (essay.externalLinks.length) {
+    metaLines.push('- Also published on:')
+    for (const link of essay.externalLinks) metaLines.push(`  - ${link.label}: ${link.url}`)
+  }
+
+  return `## ${essay.title} — ${editionLabel(essay)}
+
+${metaLines.join('\n')}
+
+<!-- article:${essay.translationGroup}:${essay.htmlLang}:start -->
+
+${essay.raw.trimEnd()}
+
+<!-- article:${essay.translationGroup}:${essay.htmlLang}:end -->`
+})
+
+const llmsFull = `# ${AUTHOR} — Essays (full text)
+
+> Complete public essay texts from ${SITE_URL}. Every edition below includes its official URL, Markdown URL and external publication links. This file is generated from the same source as the website.
+
+${llmsFullSections.join('\n\n---\n\n')}
+`
+
+writeFile('llms-full.txt', llmsFull)
+
+const essaysIndex = {
+  author: AUTHOR,
+  site: SITE_URL,
+  essays: works.map((work) => ({
+    id: work.id,
+    editions: work.editions.map((edition) => ({
+      language: edition.htmlLang,
+      title: edition.title,
+      url: `${SITE_URL}${edition.path}`,
+      markdown: edition.markdownUrl,
+      publishedAt: edition.publishedAt,
+      externalUrls: edition.externalLinks.map((link) => link.url),
+    })),
+  })),
+}
+
+writeFile('essays/index.json', `${JSON.stringify(essaysIndex, null, 2)}\n`)
+
 fs.rmSync(ssrDir, { recursive: true, force: true })
 
-console.log(`Prerendered ${pages.length} pages and ${essays.length} markdown files.`)
+console.log(`Prerendered ${pages.length} pages, ${essays.length} markdown files, llms.txt, llms-full.txt and essays/index.json.`)

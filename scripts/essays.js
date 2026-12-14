@@ -10,6 +10,8 @@ export const SITE_URL = 'https://www.billw.top'
 export const AUTHOR = 'BillW Gong'
 export const ESSAYS_PATH = '/essays'
 export const FEED_PATH = '/essays/feed.xml'
+export const PERSON_ID = `${SITE_URL}/#person`
+export const ESSAYS_COLLECTION_ID = `${SITE_URL}${ESSAYS_PATH}#collection`
 
 const markdown = new MarkdownIt({
   html: false,
@@ -55,7 +57,7 @@ function parseFrontMatter(file, text) {
     if (separator === -1) throw new Error(`${file}: bad front matter line "${line}"`)
     const key = line.slice(0, separator).trim()
     let value = line.slice(separator + 1).trim()
-    if (value.startsWith('"')) value = JSON.parse(value)
+    if (value.startsWith('"') || value.startsWith('[')) value = JSON.parse(value)
     else if (value === 'true') value = true
     else if (value === 'false') value = false
     meta[key] = value
@@ -111,6 +113,7 @@ function buildHead(essay, versions) {
     description: essay.description,
     canonical,
     type: 'article',
+    markdown: essay.markdownUrl,
     alternates,
     og: {
       title: essay.title,
@@ -133,16 +136,34 @@ function buildHead(essay, versions) {
     jsonLd: {
       '@context': 'https://schema.org',
       '@type': 'Article',
+      '@id': `${canonical}#article`,
       headline: essay.title,
       description: essay.description,
       inLanguage: essay.htmlLang,
       datePublished: essay.publishedAt,
       dateModified: essay.updatedAt ?? essay.publishedAt,
-      author: { '@type': 'Person', name: essay.author, url: `${SITE_URL}/` },
-      publisher: { '@type': 'Person', name: essay.author, url: `${SITE_URL}/` },
+      author: {
+        '@type': 'Person',
+        '@id': PERSON_ID,
+        name: essay.author,
+        url: `${SITE_URL}/`,
+      },
+      publisher: {
+        '@type': 'Person',
+        '@id': PERSON_ID,
+        name: essay.author,
+        url: `${SITE_URL}/`,
+      },
       image: [image],
       url: canonical,
       mainEntityOfPage: { '@type': 'WebPage', '@id': canonical },
+      isPartOf: {
+        '@type': 'CollectionPage',
+        '@id': ESSAYS_COLLECTION_ID,
+        url: `${SITE_URL}${ESSAYS_PATH}`,
+        name: 'Essays',
+      },
+      ...(essay.externalLinks.length ? { sameAs: essay.externalLinks.map((link) => link.url) } : {}),
     },
   }
 }
@@ -179,6 +200,7 @@ function buildIndexHead(published) {
     jsonLd: {
       '@context': 'https://schema.org',
       '@type': 'CollectionPage',
+      '@id': ESSAYS_COLLECTION_ID,
       name: 'Essays',
       url: `${SITE_URL}${ESSAYS_PATH}`,
       description,
@@ -205,6 +227,19 @@ export function loadEssays() {
       const raw = `${article.replace(/^\n+/, '').trimEnd()}\n`
       const essayPath = meta.language === 'zh' ? `${ESSAYS_PATH}/${meta.slug}/zh` : `${ESSAYS_PATH}/${meta.slug}`
       const markdownPath = meta.language === 'zh' ? `${ESSAYS_PATH}/${meta.slug}/zh.md` : `${ESSAYS_PATH}/${meta.slug}.md`
+      const externalLinks = Array.isArray(meta.externalLinks) ? meta.externalLinks : []
+
+      for (const link of externalLinks) {
+        if (!link || !link.label || !link.url || typeof link.label !== 'string' || typeof link.url !== 'string') {
+          throw new Error(`${file}: each externalLinks entry needs a "label" and a "url"`)
+        }
+      }
+
+      const copyFooter = [
+        `Published: ${meta.publishedAt}`,
+        `Official edition: ${SITE_URL}${essayPath}`,
+        ...(externalLinks.length ? ['Also published on:', ...externalLinks.map((link) => `- ${link.label}: ${link.url}`)] : []),
+      ].join('\n')
 
       return {
         id: meta.id,
@@ -224,13 +259,14 @@ export function loadEssays() {
         coverAlt: meta.coverAlt,
         coverWidth: Number(meta.coverWidth),
         coverHeight: Number(meta.coverHeight),
+        externalLinks,
         draft: meta.draft === true,
         path: essayPath,
         markdownPath,
         markdownUrl: `${SITE_URL}${markdownPath}`,
         html: markdown.render(body),
         raw,
-        copyText: `${raw.trimEnd()}\n\n---\n\nPublished ${meta.publishedAt} · ${SITE_URL}${essayPath}\n`,
+        copyText: `${raw.trimEnd()}\n\n---\n\n${copyFooter}\n`,
       }
     })
     .filter((essay) => !essay.draft)
@@ -252,5 +288,13 @@ export function loadEssays() {
     head: buildHead(essay, groups.get(essay.translationGroup)),
   }))
 
-  return { essays, indexHead: buildIndexHead(essays) }
+  const languageOrder = { en: 0, zh: 1 }
+  const works = [...groups.entries()].map(([id, editions]) => ({
+    id,
+    editions: editions
+      .slice()
+      .sort((a, b) => (languageOrder[a.language] ?? 9) - (languageOrder[b.language] ?? 9)),
+  }))
+
+  return { essays, works, indexHead: buildIndexHead(essays) }
 }

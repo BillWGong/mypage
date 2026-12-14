@@ -30,6 +30,7 @@ export const homeHead = {
   jsonLd: {
     '@context': 'https://schema.org',
     '@type': 'Person',
+    '@id': `${SITE}/#person`,
     name: 'BillW Gong',
     url: `${SITE}/`,
     jobTitle: 'Developer',
@@ -125,6 +126,16 @@ export function applyHead(head) {
     element.setAttribute('rel', 'alternate')
     element.setAttribute('hreflang', alternate.hreflang)
     element.setAttribute('href', alternate.href)
+    document.head.appendChild(element)
+  }
+
+  removeAll('link[rel="alternate"][type="text/markdown"]')
+  if (head.markdown) {
+    const element = document.createElement('link')
+    element.setAttribute('rel', 'alternate')
+    element.setAttribute('type', 'text/markdown')
+    element.setAttribute('href', head.markdown)
+    element.setAttribute('title', 'Markdown')
     document.head.appendChild(element)
   }
 

@@ -6,7 +6,7 @@ const expiresAt = Date.parse('2026-12-25T00:00:00+08:00')
 const sessionKey = 'billw:liang-memorial-seen'
 const fundraiser = 'https://www.gofundme.com/f/help-liang-jiecais-family-after-the-brutal-brooklyn-subway'
 const report = 'https://www.thepaper.cn/newsDetail_forward_34669748'
-const visible = ref(Date.now() < expiresAt)
+const visible = ref(false)
 const dialog = ref(null)
 let expiryTimer
 
@@ -27,6 +27,7 @@ function openMemorial() {
 }
 
 onMounted(async () => {
+  visible.value = Date.now() < expiresAt
   checkExpiry()
   document.addEventListener('visibilitychange', checkExpiry)
   if (!visible.value) return

@@ -12,6 +12,7 @@ cover: "/essays/which-part-would-you-do-again/cover-en.jpg"
 coverAlt: "Black-and-white engraving of a traveler standing at a crossroads beneath a broken clock, its face opening onto a tree and an empty table."
 coverWidth: 1200
 coverHeight: 1000
+externalLinks: [{"label": "X Articles", "url": "https://x.com/yankaxh1207/status/2132482171009196377"}]
 draft: "false"
 ---
 
