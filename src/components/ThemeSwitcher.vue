@@ -7,11 +7,17 @@ const choices = [
   { value: 'dark', icon: 'moon', label: 'Dark theme' },
   { value: 'system', icon: 'system', label: 'Use system theme' },
 ]
-const stored = (() => {
-  try { return localStorage.getItem('billw-theme') } catch { return null }
-})()
-const preference = ref(choices.some(choice => choice.value === stored) ? stored : 'system')
+const preference = ref('system')
 let media
+
+function storedPreference() {
+  try {
+    const stored = localStorage.getItem('billw-theme')
+    return choices.some(choice => choice.value === stored) ? stored : 'system'
+  } catch {
+    return 'system'
+  }
+}
 
 function applyTheme() {
   const theme = preference.value === 'system'
@@ -28,6 +34,7 @@ function setTheme(value) {
 }
 
 onMounted(() => {
+  preference.value = storedPreference()
   media = window.matchMedia('(prefers-color-scheme: dark)')
   media.addEventListener('change', applyTheme)
   applyTheme()

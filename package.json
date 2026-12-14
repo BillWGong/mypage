@@ -5,12 +5,16 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
+    "build": "vite build && vite build --ssr src/entry-server.js --outDir dist-ssr && node scripts/prerender.js",
     "preview": "vite preview"
   },
-  "dependencies": { "vue": "^3.5.44" },
+  "dependencies": {
+    "vue": "^3.5.44",
+    "vue-router": "^4.6.5"
+  },
   "devDependencies": {
     "@vitejs/plugin-vue": "^6.0.10",
+    "markdown-it": "^14.3.3",
     "vite": "^8.3.5"
   },
   "engines": { "node": "^22.18.0 || >=24.12.0" }

@@ -1,0 +1,139 @@
+const SITE = 'https://www.billw.top'
+const AUTHOR = 'BillW Gong'
+
+export const homeHead = {
+  title: 'BillW Gong — developer & builder',
+  description:
+    'BillW Gong — a developer in Shenzhen, China. Building dsh-go-mac, a native macOS client for DeepSeek Harness, and other open-source tools.',
+  canonical: `${SITE}/`,
+  type: 'website',
+  alternates: [],
+  og: {
+    title: 'BillW Gong — developer & builder',
+    description:
+      'A developer in Shenzhen, China. Building dsh-go-mac, a native macOS client for DeepSeek Harness, and other open-source tools.',
+    url: `${SITE}/`,
+    image: `${SITE}/og.png`,
+    imageWidth: 1200,
+    imageHeight: 630,
+    imageAlt: 'BillW Gong — developer & builder',
+    locale: 'en_US',
+    localeAlternate: [],
+    publishedTime: '',
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: 'BillW Gong — developer & builder',
+    description: 'A developer in Shenzhen, China. Building dsh-go-mac and other open-source tools.',
+    image: `${SITE}/og.png`,
+  },
+  jsonLd: {
+    '@context': 'https://schema.org',
+    '@type': 'Person',
+    name: 'BillW Gong',
+    url: `${SITE}/`,
+    jobTitle: 'Developer',
+    description: 'Developer in Shenzhen, China, building open-source tools for developers and creators.',
+    sameAs: ['https://github.com/BillWGong', 'https://x.com/yankaxh1207', 'https://www.zhihu.com/people/bnv-80'],
+  },
+}
+
+export const notFoundHead = {
+  title: `Page not found — ${AUTHOR}`,
+  description: 'The page you were looking for does not exist.',
+  canonical: null,
+  type: 'website',
+  alternates: [],
+  og: {},
+  twitter: {},
+  jsonLd: null,
+}
+
+function setMeta(attribute, key, value) {
+  const selector = `meta[${attribute}="${key}"]`
+  let element = document.head.querySelector(selector)
+
+  if (value === undefined || value === null || value === '') {
+    element?.remove()
+    return
+  }
+
+  if (!element) {
+    element = document.createElement('meta')
+    element.setAttribute(attribute, key)
+    document.head.appendChild(element)
+  }
+  element.setAttribute('content', String(value))
+}
+
+function setCanonical(href) {
+  let element = document.head.querySelector('link[rel="canonical"]')
+  if (!href) {
+    element?.remove()
+    return
+  }
+  if (!element) {
+    element = document.createElement('link')
+    element.setAttribute('rel', 'canonical')
+    document.head.appendChild(element)
+  }
+  element.setAttribute('href', href)
+}
+
+function removeAll(selector) {
+  for (const element of document.head.querySelectorAll(selector)) element.remove()
+}
+
+export function applyHead(head) {
+  if (typeof document === 'undefined' || !head) return
+
+  document.title = head.title
+  setMeta('name', 'description', head.description)
+  setMeta('name', 'author', AUTHOR)
+  setCanonical(head.canonical)
+
+  const og = head.og ?? {}
+  setMeta('property', 'og:type', head.type)
+  setMeta('property', 'og:site_name', AUTHOR)
+  setMeta('property', 'og:title', og.title)
+  setMeta('property', 'og:description', og.description)
+  setMeta('property', 'og:url', og.url)
+  setMeta('property', 'og:image', og.image)
+  setMeta('property', 'og:image:width', og.imageWidth)
+  setMeta('property', 'og:image:height', og.imageHeight)
+  setMeta('property', 'og:image:alt', og.imageAlt)
+  setMeta('property', 'og:locale', og.locale)
+  setMeta('property', 'article:published_time', og.publishedTime)
+
+  removeAll('meta[property="og:locale:alternate"]')
+  for (const locale of og.localeAlternate ?? []) {
+    const element = document.createElement('meta')
+    element.setAttribute('property', 'og:locale:alternate')
+    element.setAttribute('content', locale)
+    document.head.appendChild(element)
+  }
+
+  const twitter = head.twitter ?? {}
+  setMeta('name', 'twitter:card', twitter.card)
+  setMeta('name', 'twitter:title', twitter.title)
+  setMeta('name', 'twitter:description', twitter.description)
+  setMeta('name', 'twitter:image', twitter.image)
+
+  removeAll('link[rel="alternate"][hreflang]')
+  for (const alternate of head.alternates ?? []) {
+    const element = document.createElement('link')
+    element.setAttribute('rel', 'alternate')
+    element.setAttribute('hreflang', alternate.hreflang)
+    element.setAttribute('href', alternate.href)
+    document.head.appendChild(element)
+  }
+
+  removeAll('script[data-page-head]')
+  if (head.jsonLd) {
+    const script = document.createElement('script')
+    script.type = 'application/ld+json'
+    script.dataset.pageHead = ''
+    script.textContent = JSON.stringify(head.jsonLd)
+    document.head.appendChild(script)
+  }
+}

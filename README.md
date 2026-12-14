@@ -18,16 +18,20 @@ npm run build
 npm run preview
 ```
 
-构建结果位于 `dist/`。生产环境部署该目录，不能直接发布源码根目录或双击 `index.html`。
+构建结果位于 `dist/`。构建会先做客户端构建，再用 `src/entry-server.js` 预渲染 Essays 页面，并生成 Markdown、RSS、sitemap 与 `llms.txt`。生产环境部署该目录，不能直接发布源码根目录或双击 `index.html`。
 
 ## 修改内容
 
-- `src/App.vue`：个人介绍、项目、近况、联系方式；项目列表在 `projects` 数组中，`featured: true` 为主推项目。
+- `src/views/HomeView.vue`：个人介绍、项目、近况、联系方式；项目列表在 `projects` 数组中，`featured: true` 为主推项目。
+- `src/content/essays/*.md`：Essays 正文与 front matter，是文章页面、Markdown 输出、RSS 和列表的唯一数据源。新增文章时添加同名 `.en.md` / `.zh.md` 即可。
+- `scripts/essays.js`：解析 front matter、渲染正文、生成 SEO 元数据。
+- `scripts/prerender.js`：生产构建后预渲染页面并生成 `/essays/*.md`、`/essays/feed.xml`、`sitemap.xml`、`llms.txt`。
 - `src/style.css`：主题颜色、字体、布局和响应式样式。
 - `src/components/ThemeSwitcher.vue`：主题选择及本地保存。
 - `avatar.jpg`：原始头像；页面实际加载 `avatar-152.jpg` / `avatar-304.jpg`（按 1x/2x 裁切压缩，源图变更后需重新生成）。
+- `public/essays/`：Essays 封面，`.jpg` 供社交预览，`.webp` 供页面响应式加载。
 - `public/og.png`：1200×630 社交预览图（Open Graph / Twitter Card）。
-- `vercel.json`：静态资源长缓存与基础安全响应头。
+- `vercel.json`：静态资源长缓存、Markdown 响应类型与基础安全响应头。
 
 ## 部署
 

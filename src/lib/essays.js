@@ -1,0 +1,31 @@
+import { essays } from 'virtual:essays'
+
+export function coverSrcset(essay) {
+  const base = essay.cover.replace(/\.jpg$/, '')
+  return `${base}-344.webp 344w, ${base}-688.webp 688w, ${base}-1200.webp 1200w`
+}
+
+export function findEssay(slug, language) {
+  return essays.find((essay) => essay.slug === slug && essay.language === language) ?? null
+}
+
+export function versionsOf(essay) {
+  return essays.filter((candidate) => candidate.translationGroup === essay.translationGroup)
+}
+
+export function essayWorks() {
+  const groups = new Map()
+  for (const essay of essays) {
+    if (!groups.has(essay.translationGroup)) groups.set(essay.translationGroup, [])
+    groups.get(essay.translationGroup).push(essay)
+  }
+
+  return [...groups.values()]
+    .map((versions) => ({
+      primary: versions.find((version) => version.language === 'en') ?? versions[0],
+      versions: versions
+        .slice()
+        .sort((a, b) => ['en', 'zh'].indexOf(a.language) - ['en', 'zh'].indexOf(b.language)),
+    }))
+    .sort((a, b) => b.primary.publishedAt.localeCompare(a.primary.publishedAt))
+}
