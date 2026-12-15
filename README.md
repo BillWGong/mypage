@@ -1,6 +1,6 @@
 # BillW's personal page
 
-Vue 3 + Vite 个人主页。保留 Spectral 衬线字体、简洁排版及明暗配色，支持跟随系统或手动选择主题。
+自豪的使用 Vue3+Vite。
 
 ## 本地开发
 
@@ -42,10 +42,9 @@ npm run preview
 - Google Search Console：验证站点后，在 **索引 → Sitemap** 提交 `https://www.billw.top/sitemap.xml`，再用 **网址检查** 请求编入索引。
 - Bing Webmaster Tools：验证站点后，在 **Sitemaps** 提交同一地址；IndexNow 提交记录可在 **IndexNow** 面板查看。
 
+当然，你愿意的话可以自己改。
 ## 部署
 
 线上站点 <https://www.billw.top> 由 Vercel 托管，仓库关联 `main` 分支。推送到 `main` 后 Vercel 会自动执行 `npm run build` 并发布 `dist/`。
 
 其他托管平台默认使用根路径 `/`；部署在子路径时通过 `VITE_BASE_PATH=/your-path/ npm run build` 指定。
-
-仓库不再包含 GitHub Pages 工作流（该仓库未启用 Pages）。若以后想改用 GitHub Pages，需要在 **Settings → Pages → Source** 选择 **GitHub Actions**，并重新添加构建发布工作流。
