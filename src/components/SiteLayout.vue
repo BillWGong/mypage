@@ -1,6 +1,7 @@
 <script setup>
 import { computed } from 'vue'
 import { useRoute } from 'vue-router'
+import Cover from './Cover.vue'
 import PageIcon from './PageIcon.vue'
 import ThemeSwitcher from './ThemeSwitcher.vue'
 
@@ -10,8 +11,9 @@ const inEssays = computed(() => route.path === '/essays' || route.path.startsWit
 
 <template>
   <a class="skip-link" href="#main">Skip to content</a>
-  <div class="page">
-    <header class="masthead">
+  <div class="page" :class="{ home: route.path === '/' }">
+    <Cover v-if="route.path === '/'" />
+    <header v-else class="masthead">
       <RouterLink class="wordmark" to="/" aria-label="BillW Gong, home">billw<span>.</span></RouterLink>
       <div class="masthead-tools">
         <nav class="site-nav" aria-label="Primary">

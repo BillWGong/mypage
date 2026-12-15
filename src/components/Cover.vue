@@ -1,0 +1,69 @@
+<script setup>
+import { onMounted, onUnmounted, ref } from 'vue'
+import Signature from './Signature.vue'
+import ThemeSwitcher from './ThemeSwitcher.vue'
+
+const cover = ref(null)
+const stage = ref(null)
+const mark = ref(null)
+let frame, media, distance, dx, dy, scale, last
+function measure(){
+  const box = stage.value
+  if (!box) return
+  distance = Math.max(1,cover.value.offsetHeight-box.offsetHeight)
+  dx = -Math.min(box.clientWidth,704)/2+26
+  dy = 51-box.clientHeight/2
+  scale = 52/mark.value.offsetWidth
+  last = null
+  cancelAnimationFrame(frame)
+  render()
+}
+function render(){
+  frame = 0
+  const el = stage.value
+  if (!el || media.matches) return
+  const p = Math.min(1,Math.max(0,-cover.value.getBoundingClientRect().top/distance))
+  if(last === p) return
+  last = p
+  const k = 1-(1-p)**2.6
+  mark.value.style.transform = 'translate3d('+dx*k+'px,'+dy*k+'px,0) scale('+(1+(scale-1)*k)+')'
+  el.style.setProperty('--fade',Math.max(0,1-p*1.65))
+  el.querySelector('.enter').inert = p>.58
+}
+function schedule(){ if(!frame) frame=requestAnimationFrame(render) }
+function jump(e,href){
+  if(!href.startsWith('#') || e.metaKey || e.ctrlKey || e.shiftKey) return
+  const target=document.querySelector(href)
+  if(!target) return
+  e.preventDefault()
+  target.setAttribute('tabindex','-1')
+  target.focus({preventScroll:true})
+  target.scrollIntoView({block:'start'})
+}
+onMounted(()=>{
+  media=matchMedia('(prefers-reduced-motion: reduce), (max-height:359px)')
+  measure()
+  media.addEventListener('change',measure)
+  window.addEventListener('resize',measure)
+  window.addEventListener('scroll',schedule,{passive:true})
+})
+onUnmounted(()=>{
+  cancelAnimationFrame(frame)
+  media.removeEventListener('change',measure)
+  window.removeEventListener('resize',measure)
+  window.removeEventListener('scroll',schedule)
+})
+</script>
+
+<template>
+  <div ref="cover" class="cover">
+    <header ref="stage" class="stage">
+      <div class="bar">
+        <nav class="site-nav"><RouterLink to="/essays">Essays</RouterLink></nav>
+        <ThemeSwitcher />
+      </div>
+      <a ref="mark" class="signature" href="#main" aria-label="BillW Gong — about" @click="jump($event,'#main')"><Signature /></a>
+      <a class="enter" href="#main" @click="jump($event,'#main')">About BillW <span>↓</span></a>
+    </header>
+  </div>
+</template>

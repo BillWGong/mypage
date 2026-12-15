@@ -1,6 +1,5 @@
 <script setup>
 import { onMounted, onUnmounted, ref } from 'vue'
-import memorialPhoto from './liang-memorial.jpg'
 
 const expiresAt = Date.parse('2026-12-25T00:00:00+08:00')
 // const sessionKey = 'billw:liang-memorial-seen'
@@ -54,7 +53,6 @@ onUnmounted(() => {
 <template>
   <section v-if="visible" class="memorial" lang="en" aria-labelledby="liang-title">
     <div class="memorial-summary">
-      <img class="memorial-photo" :src="memorialPhoto" width="1290" height="1575" alt="Black-and-white memorial portrait of Jacky Liang">
       <div>
         <p class="memorial-kicker" lang="en">In memoriam</p>
         <h2 id="liang-title">Remembering Jacky Liang</h2>
@@ -73,7 +71,6 @@ onUnmounted(() => {
     <dialog ref="dialog" class="memorial-dialog" aria-labelledby="liang-dialog-title" aria-describedby="liang-dialog-description">
       <p class="memorial-kicker" lang="en">In memory of Jacky Liang</p>
       <h2 id="liang-dialog-title">A moment of silence for Jacky Liang</h2>
-      <img class="memorial-photo" :src="memorialPhoto" width="1290" height="1575" alt="Black-and-white memorial portrait of Jacky Liang">
       <p id="liang-dialog-description">Please take a moment to remember Jacky Liang and keep his family in your thoughts.</p>
       <p>If you’d like to help, his cousin Jiming Wu’s GoFundMe explains how donations support the family’s travel and living expenses.</p>
       <div class="memorial-actions">
@@ -99,7 +96,7 @@ onUnmounted(() => {
 }
 
 .memorial { margin-top: 26px; background: transparent; }
-.memorial-summary { display: grid; grid-template-columns: clamp(56px, 11vw, 84px) minmax(0, 1fr); gap: clamp(12px, 3vw, 20px); align-items: start; }
+.memorial-summary { display: grid; grid-template-columns: 1fr; gap: clamp(12px, 3vw, 20px); align-items: start; }
 .memorial h2 { color: var(--text); font-size: 23px; font-style: normal; font-weight: 600; }
 .memorial-kicker { color: var(--muted); font-size: 13px; font-style: italic; }
 .memorial h2 + p, .memorial-dialog p + p { margin-top: .55em; }

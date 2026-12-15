@@ -1,7 +1,5 @@
 <script setup>
 import { watchEffect } from 'vue'
-import avatar1x from '../../avatar-152.jpg'
-import avatar2x from '../../avatar-304.jpg'
 import LiangMemorial from '../components/LiangMemorial.vue'
 import PageIcon from '../components/PageIcon.vue'
 import { applyHead, homeHead } from '../lib/head'
@@ -50,7 +48,6 @@ watchEffect(() => applyHead(homeHead))
 <template>
   <section class="intro" aria-labelledby="intro-title">
     <div class="intro-heading">
-      <img class="avatar" :src="avatar1x" :srcset="`${avatar1x} 1x, ${avatar2x} 2x`" width="152" height="152" alt="BillW Gong" fetchpriority="high" />
       <div>
         <h1 id="intro-title">hi! i'm BillW<span class="title-dot">.</span></h1>
         <p class="subtitle">Developer & open-source enthusiast</p>
@@ -58,9 +55,10 @@ watchEffect(() => applyHead(homeHead))
     </div>
 
     <div class="bio">
-      <p>I'm <strong>BillW Gong</strong>, teenager and developer based in <strong>Shenzhen, China</strong>. I build open-source tools for developers and creators.</p>
+      <p>I'm <strong>BillW Gong</strong>, a teenager and developer based in <strong>Shenzhen, China</strong>. I build open-source tools for developers and creators.</p>
       <p>I found my way into programming through hackathons, as an early contributor at <span class="quiet-emphasis">PolarisHackathon</span>. These days, I’m exploring better tools and small ideas on the web.</p>
     </div>
+
 
     <LiangMemorial />
 
@@ -71,6 +69,7 @@ watchEffect(() => applyHead(homeHead))
       </div>
     </dl>
   </section>
+
 
   <section class="section-row" aria-labelledby="work-title">
     <h2 id="work-title">things i've built</h2>
@@ -96,13 +95,11 @@ watchEffect(() => applyHead(homeHead))
     </ul>
   </section>
 
-  <section class="section-row" aria-labelledby="github-title">
-    <h2 id="github-title">on github</h2>
+  <section class="section-row" aria-labelledby="writing-title">
+    <h2 id="writing-title">writing</h2>
     <div>
-      <a class="gh-card" href="https://ghfind.com/u/billwgong?ref=badge" aria-label="GitHub Roast score card">
-        <img class="gh-card-light" src="https://ghfind.com/api/card/mini/billwgong?theme=light&amp;lang=en" alt="" width="440" height="200" loading="lazy" />
-        <img class="gh-card-dark" src="https://ghfind.com/api/card/mini/billwgong?theme=dark&amp;lang=en" alt="" width="440" height="200" loading="lazy" />
-      </a>
+      <RouterLink class="project-link" to="/essays/which-part-would-you-do-again">Which Part Would You Do Again?</RouterLink>
+      <p class="project-links"><RouterLink to="/essays">All essays →</RouterLink><RouterLink to="/essays/which-part-would-you-do-again/zh">简体中文</RouterLink></p>
     </div>
   </section>
 
