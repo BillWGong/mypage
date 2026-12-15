@@ -1,35 +1,39 @@
 <script setup>
-import { nextTick, onMounted, onUnmounted, ref } from 'vue'
-import memorialPhoto from './liang-memorial.jpg'
+import { onMounted, onUnmounted, ref } from 'vue'
+// import { nextTick, onMounted, onUnmounted, ref } from 'vue'
+// import memorialPhoto from './liang-memorial.jpg'
 
 const expiresAt = Date.parse('2026-12-25T00:00:00+08:00')
-const sessionKey = 'billw:liang-memorial-seen'
-const fundraiser = 'https://www.gofundme.com/f/help-liang-jiecais-family-after-the-brutal-brooklyn-subway'
-const report = 'https://www.thepaper.cn/newsDetail_forward_34669748'
+// const sessionKey = 'billw:liang-memorial-seen'
+// const fundraiser = 'https://www.gofundme.com/f/help-liang-jiecais-family-after-the-brutal-brooklyn-subway'
+// const report = 'https://www.thepaper.cn/newsDetail_forward_34669748'
 const visible = ref(false)
-const dialog = ref(null)
+// const dialog = ref(null)
 let expiryTimer
 
 function checkExpiry() {
   clearTimeout(expiryTimer)
   const remaining = expiresAt - Date.now()
   if (remaining <= 0) {
-    dialog.value?.close()
+    // dialog.value?.close()
     visible.value = false
     return
   }
   expiryTimer = setTimeout(checkExpiry, Math.min(remaining, 2_147_483_647))
 }
 
+/*
 function openMemorial() {
   checkExpiry()
   if (visible.value && dialog.value && !dialog.value.open) dialog.value.showModal()
 }
+*/
 
-onMounted(async () => {
+onMounted(() => {
   visible.value = Date.now() < expiresAt
   checkExpiry()
   document.addEventListener('visibilitychange', checkExpiry)
+  /*
   if (!visible.value) return
   try {
     if (sessionStorage.getItem(sessionKey)) return
@@ -39,6 +43,7 @@ onMounted(async () => {
   if (dialog.value?.open) {
     try { sessionStorage.setItem(sessionKey, '1') } catch {}
   }
+  */
 })
 
 onUnmounted(() => {
@@ -49,6 +54,9 @@ onUnmounted(() => {
 
 <template>
   <section v-if="visible" class="memorial" lang="en" aria-labelledby="liang-title">
+    <h2 id="liang-title">JackyLiang</h2>
+
+    <!--
     <div class="memorial-summary">
       <img class="memorial-photo" :src="memorialPhoto" width="1290" height="1575" alt="Black-and-white memorial portrait of Jacky Liang">
       <div>
@@ -76,6 +84,7 @@ onUnmounted(() => {
         <button class="memorial-button" autofocus>Close</button>
       </form>
     </dialog>
+    -->
   </section>
 </template>
 
