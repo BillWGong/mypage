@@ -1,8 +1,9 @@
 <script setup>
 import { computed, watchEffect } from 'vue'
+import NotFoundView from './NotFoundView.vue'
 import CopyForAi from '../components/CopyForAi.vue'
 import { coverSrcset, findEssay, versionsOf } from '../lib/essays'
-import { applyHead, notFoundHead } from '../lib/head'
+import { applyHead } from '../lib/head'
 
 const props = defineProps({
   slug: { type: String, required: true },
@@ -12,7 +13,7 @@ const props = defineProps({
 const essay = computed(() => findEssay(props.slug, props.language))
 const versions = computed(() => (essay.value ? versionsOf(essay.value) : []))
 
-watchEffect(() => applyHead(essay.value ? essay.value.head : notFoundHead))
+watchEffect(() => essay.value && applyHead(essay.value.head))
 </script>
 
 <template>
@@ -77,10 +78,5 @@ watchEffect(() => applyHead(essay.value ? essay.value.head : notFoundHead))
     </footer>
   </article>
 
-  <div v-else class="not-found">
-    <p class="eyebrow">404</p>
-    <h1>We couldn’t find that essay.</h1>
-    <p>The address may be wrong, or the piece may not exist in this language.</p>
-    <p><RouterLink to="/essays">Back to Essays</RouterLink></p>
-  </div>
+  <NotFoundView v-else />
 </template>

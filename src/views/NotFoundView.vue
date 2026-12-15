@@ -6,9 +6,12 @@ watchEffect(() => applyHead(notFoundHead))
 </script>
 
 <template>
-  <div class="not-found">
-    <p class="eyebrow">404</p>
-    <h1>This page doesn’t exist.</h1>
-    <p><RouterLink to="/">Back home</RouterLink></p>
-  </div>
+  <section class="not-found">
+    <h1>404<span class="title-dot">.</span></h1>
+    <p>This page doesn’t exist.</p>
+    <nav aria-label="Find another page">
+      <RouterLink to="/">Back home</RouterLink>
+      <RouterLink to="/essays">Read essays</RouterLink>
+    </nav>
+  </section>
 </template>

@@ -2,7 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { AUTHOR, ESSAYS_PATH, FEED_PATH, SITE_URL, loadEssays } from './essays.js'
-import { homeHead } from '../src/lib/head.js'
+import { homeHead, notFoundHead } from '../src/lib/head.js'
 
 const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const distDir = path.join(projectRoot, 'dist')
@@ -87,6 +87,7 @@ function writeFile(relativePath, contents) {
 }
 
 const pages = [
+  { url: '/404.html', head: notFoundHead, output: '404.html' },
   { url: '/', head: homeHead, output: 'index.html' },
   { url: ESSAYS_PATH, head: indexHead, output: 'essays/index.html' },
   ...essays.map((essay) => ({
