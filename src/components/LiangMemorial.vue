@@ -1,7 +1,6 @@
 <script setup>
 import { onMounted, onUnmounted, ref } from 'vue'
-// import { nextTick, onMounted, onUnmounted, ref } from 'vue'
-// import memorialPhoto from './liang-memorial.jpg'
+import memorialPhoto from './liang-memorial.jpg'
 
 const expiresAt = Date.parse('2026-12-25T00:00:00+08:00')
 // const sessionKey = 'billw:liang-memorial-seen'
@@ -54,22 +53,23 @@ onUnmounted(() => {
 
 <template>
   <section v-if="visible" class="memorial" lang="en" aria-labelledby="liang-title">
-    <h2 id="liang-title">JackyLiang</h2>
-
-    <!--
     <div class="memorial-summary">
       <img class="memorial-photo" :src="memorialPhoto" width="1290" height="1575" alt="Black-and-white memorial portrait of Jacky Liang">
       <div>
         <p class="memorial-kicker" lang="en">In memoriam</p>
         <h2 id="liang-title">Remembering Jacky Liang</h2>
         <p>Jacky Liang (Liang Jie Cai) was a chef who died on December 4, 2026, after an attack on the subway in Brooklyn. We remember him and extend our condolences to his family.</p>
+
+        <!--
         <div class="memorial-actions">
           <button type="button" class="memorial-button" @click="openMemorial">Open memorial</button>
           <a :href="fundraiser">Donate on GoFundMe ↗</a>
         </div>
+        -->
       </div>
     </div>
 
+    <!--
     <dialog ref="dialog" class="memorial-dialog" aria-labelledby="liang-dialog-title" aria-describedby="liang-dialog-description">
       <p class="memorial-kicker" lang="en">In memory of Jacky Liang</p>
       <h2 id="liang-dialog-title">A moment of silence for Jacky Liang</h2>
