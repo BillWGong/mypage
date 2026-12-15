@@ -304,7 +304,7 @@ footer svg { width: 12px; height: 12px; }
 .enter span { display: inline-block; margin-left: 6px; transition: transform .35s ease; }
 @keyframes invitation { from { opacity: 0; transform: translateY(8px); } }
 @media (hover:hover) {
-  .signature:hover .period { translate: 0 85px; }
+  .cover:not(.is-settled) .signature:hover .period { translate: 0 85px; }
   .enter:hover span { transform: translateY(4px); }
 }
 .home main { position: relative; scroll-margin-top: 132px; }
@@ -313,10 +313,16 @@ footer svg { width: 12px; height: 12px; }
 .home .facts { background: none; border: 0; padding: 0; }
 .home .section-row { padding-block: clamp(30px,5vw,52px); }
 .home .project-link { text-wrap: balance; }
+.cover.is-settled { height: var(--landing); margin-bottom: 0; }
+.is-settled .stage { height: 102px; position: relative; }
+.is-settled .signature { width: 52px; justify-self: start; will-change: auto; }
+.is-settled .enter { display: none; }
+.is-settled .signature svg > g > path,
+.is-settled .signature .period { animation: none; transition: none; translate: none; }
 @media (prefers-reduced-motion:reduce), (max-height:359px) {
   .cover { height: 132px; margin-bottom: 0; }
   .stage { height: 102px; position: relative; }
   .stage .signature { width: 52px; justify-self: start; transform: none!important; }
   .stage .enter { display: none; }
-  .signature svg > g > path, .signature .period { animation: none; }
+  .signature svg > g > path, .signature .period { animation: none; translate: none !important; }
 }

@@ -7,7 +7,22 @@ const cover = ref(null)
 const stage = ref(null)
 const mark = ref(null)
 let frame, media, distance, dx, dy, scale, last
+let settled = false
+
+function settle() {
+  // Drop the intro scroll range without shifting the content in the viewport.
+  const main = document.getElementById('main')
+  const before = main.getBoundingClientRect().top
+  settled = true
+  window.removeEventListener('scroll', schedule)
+  cover.value.classList.add('is-settled')
+  mark.value.style.removeProperty('transform')
+  const delta = main.getBoundingClientRect().top - before
+  if (delta) window.scrollBy({ top: delta, behavior: 'instant' })
+}
+
 function measure(){
+  if (settled) return
   const box = stage.value
   if (!box) return
   distance = Math.max(1,cover.value.offsetHeight-box.offsetHeight)
@@ -21,8 +36,11 @@ function measure(){
 function render(){
   frame = 0
   const el = stage.value
-  if (!el || media.matches) return
-  const p = Math.min(1,Math.max(0,-cover.value.getBoundingClientRect().top/distance))
+  if (!el || settled || media.matches) return
+  const offset = -cover.value.getBoundingClientRect().top
+  // Allow for subpixel rounding when scrollIntoView lands on the main section.
+  if (offset >= distance - 1) return settle()
+  const p = Math.max(0,offset/distance)
   if(last === p) return
   last = p
   const k = 1-(1-p)**2.6
@@ -42,10 +60,10 @@ function jump(e,href){
 }
 onMounted(()=>{
   media=matchMedia('(prefers-reduced-motion: reduce), (max-height:359px)')
-  measure()
   media.addEventListener('change',measure)
   window.addEventListener('resize',measure)
   window.addEventListener('scroll',schedule,{passive:true})
+  measure()
 })
 onUnmounted(()=>{
   cancelAnimationFrame(frame)
