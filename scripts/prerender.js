@@ -76,6 +76,7 @@ function renderHead(head) {
 
 function buildPage(head, html) {
   return template
+    .replace('<html lang="en">', `<html lang="${escapeHtml(head.htmlLang ?? 'en')}">`)
     .replace(seoPattern, () => `<!-- seo -->\n    ${renderHead(head)}\n    <!-- /seo -->`)
     .replace('<div id="app"></div>', () => `<div id="app">${html}</div>`)
 }

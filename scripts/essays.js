@@ -109,6 +109,7 @@ function buildHead(essay, versions) {
   alternates.push({ hreflang: 'x-default', href: `${SITE_URL}${defaultVersion.path}` })
 
   return {
+    htmlLang: essay.htmlLang,
     title: `${essay.title} — ${AUTHOR}`,
     description: essay.description,
     canonical,

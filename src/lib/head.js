@@ -88,6 +88,7 @@ function removeAll(selector) {
 export function applyHead(head) {
   if (typeof document === 'undefined' || !head) return
 
+  document.documentElement.lang = head.htmlLang ?? 'en'
   document.title = head.title
   setMeta('name', 'description', head.description)
   setMeta('name', 'author', AUTHOR)

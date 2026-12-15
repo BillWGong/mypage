@@ -27,7 +27,9 @@ export function createSiteRouter(history = createWebHistory()) {
     history,
     routes,
     scrollBehavior(to, from, savedPosition) {
-      return savedPosition ?? { top: 0 }
+      if (savedPosition) return { ...savedPosition, behavior: 'instant' }
+      if (to.hash === '#main') return { el: '#main', top: to.path === '/' ? 132 : 0, behavior: 'instant' }
+      return { top: 0, behavior: 'instant' }
     },
   })
 }

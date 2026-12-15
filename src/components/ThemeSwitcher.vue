@@ -22,7 +22,7 @@ function applyTheme() {
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content',dark ? '#171816' : '#fbfaf8')
 }
 function paint(x, shade) {
-  position.value = x
+  position.value = clamp(x / 2) * 2
   darkness = clamp(shade)
   root.style.setProperty('--shade',darkness*100+'%')
   root.classList.add('mixing')
@@ -84,10 +84,14 @@ function release(e, cancelled = false) {
   pressed.value = false
   suppressClick = moved || cancelled
   if (moved) settle(cancelled ? selected.value : Math.round(position.value),!cancelled)
+  else if (cancelled) systemChanged()
 }
 function click(e,index) {
   if (!suppressClick || e.detail === 0) settle(index)
   suppressClick = false
+}
+function cancelGesture() {
+  if (gesture) release({ pointerId: gesture.id }, true)
 }
 function systemChanged() {
   if (!gesture && selected.value === 2) settle(2,false)
@@ -102,10 +106,12 @@ onMounted(() => {
     if (index >= 0) selected.value = index
   } catch {}
   media.addEventListener('change',systemChanged)
+  window.addEventListener('blur',cancelGesture)
   finish()
 })
 onUnmounted(() => {
   media.removeEventListener('change',systemChanged)
+  window.removeEventListener('blur',cancelGesture)
   finish()
 })
 </script>

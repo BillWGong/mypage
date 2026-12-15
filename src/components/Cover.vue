@@ -1,3 +1,8 @@
+<script>
+// Keep this only for the current document. A reload starts a fresh intro.
+let introComplete = false
+</script>
+
 <script setup>
 import { onMounted, onUnmounted, ref } from 'vue'
 import Signature from './Signature.vue'
@@ -7,13 +12,15 @@ const cover = ref(null)
 const stage = ref(null)
 const mark = ref(null)
 let frame, media, distance, dx, dy, scale, last
-let settled = false
+const alreadySeen = introComplete
+let settled = alreadySeen
 
 function settle() {
   // Drop the intro scroll range without shifting the content in the viewport.
   const main = document.getElementById('main')
   const before = main.getBoundingClientRect().top
   settled = true
+  introComplete = true
   window.removeEventListener('scroll', schedule)
   cover.value.classList.add('is-settled')
   mark.value.style.removeProperty('transform')
@@ -59,6 +66,7 @@ function jump(e,href){
   target.scrollIntoView({block:'start'})
 }
 onMounted(()=>{
+  if (alreadySeen) return
   media=matchMedia('(prefers-reduced-motion: reduce), (max-height:359px)')
   media.addEventListener('change',measure)
   window.addEventListener('resize',measure)
@@ -67,14 +75,14 @@ onMounted(()=>{
 })
 onUnmounted(()=>{
   cancelAnimationFrame(frame)
-  media.removeEventListener('change',measure)
+  media?.removeEventListener('change',measure)
   window.removeEventListener('resize',measure)
   window.removeEventListener('scroll',schedule)
 })
 </script>
 
 <template>
-  <div ref="cover" class="cover">
+  <div ref="cover" class="cover" :class="{ 'is-settled': alreadySeen }">
     <header ref="stage" class="stage">
       <div class="bar">
         <nav class="site-nav"><RouterLink to="/essays">Essays</RouterLink></nav>
