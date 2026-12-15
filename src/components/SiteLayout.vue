@@ -27,8 +27,9 @@ const inEssays = computed(() => route.path === '/essays' || route.path.startsWit
       <slot />
     </main>
 
-    <footer>
+    <footer class="site-footer">
       <span>© {{ new Date().getFullYear() }} BillW Gong</span>
+      <span class="build-credit" lang="en">Proudly built with Vue 3 and Vite.</span>
       <a href="https://billw.top">billw.top<PageIcon name="external" /></a>
     </footer>
   </div>
