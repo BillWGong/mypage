@@ -1,4 +1,4 @@
-import { essays } from 'virtual:essays'
+import { essays, editions } from 'virtual:essays'
 
 export function coverSrcset(essay) {
   const base = essay.cover.replace(/\.jpg$/, '')
@@ -7,6 +7,13 @@ export function coverSrcset(essay) {
 
 export function findEssay(slug, language) {
   return essays.find((essay) => essay.slug === slug && essay.language === language) ?? null
+}
+
+export async function prepareEssay(slug, language) {
+  const essay = findEssay(slug, language)
+  if (!essay || essay.html !== undefined) return
+  const { default: content } = await editions[essay.path]()
+  Object.assign(essay, content)
 }
 
 export function versionsOf(essay) {

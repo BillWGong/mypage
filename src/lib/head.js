@@ -85,9 +85,17 @@ function removeAll(selector) {
   for (const element of document.head.querySelectorAll(selector)) element.remove()
 }
 
+// The generated document already contains its complete head. Avoid rewriting
+// it on hydration, but always refresh metadata after client-side navigation.
+let firstRender = true
 export function applyHead(head) {
   if (typeof document === 'undefined' || !head) return
 
+  if (firstRender) {
+    firstRender = false
+    if (document.getElementById('app')?.hasChildNodes() && document.title === head.title &&
+      (document.querySelector('link[rel="canonical"]')?.href ?? null) === head.canonical) return
+  }
   document.documentElement.lang = head.htmlLang ?? 'en'
   document.title = head.title
   setMeta('name', 'description', head.description)

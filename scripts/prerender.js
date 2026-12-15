@@ -11,6 +11,8 @@ const ssrDir = path.join(projectRoot, 'dist-ssr')
 const { render } = await import(pathToFileURL(path.join(ssrDir, 'entry-server.js')).href)
 const { essays, works, indexHead } = loadEssays()
 
+const manifestPath = path.join(distDir, '.vite/manifest.json')
+const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'))
 const template = fs.readFileSync(path.join(distDir, 'index.html'), 'utf8')
 const seoPattern = /<!-- seo -->[\s\S]*?<!-- \/seo -->/
 if (!seoPattern.test(template)) throw new Error('dist/index.html is missing the <!-- seo --> markers')
@@ -74,9 +76,28 @@ function renderHead(head) {
   return tags.join('\n    ')
 }
 
-function buildPage(head, html) {
+// Start the exact route's modules alongside the entry, even on a cold deep link.
+// Follow static imports only; following dynamicImports would fetch every edition.
+function preloadLinks(modules) {
+  const files = new Set()
+  function visit(key) {
+    const chunk = manifest[key]
+    if (!chunk) throw new Error(`Missing route chunk: ${key}`)
+    if (chunk.isEntry || files.has(chunk.file)) return
+    files.add(chunk.file)
+    for (const child of chunk.imports ?? []) visit(child)
+  }
+  modules.forEach(visit)
+  const base = (process.env.VITE_BASE_PATH || '/').replace(/\/?$/, '/')
+  return [...files].map(file =>
+    `<link rel="modulepreload" crossorigin href="${escapeHtml(base + file)}" />\n    `
+  ).join('')
+}
+
+function buildPage(head, html, modules = []) {
   return template
     .replace('<html lang="en">', `<html lang="${escapeHtml(head.htmlLang ?? 'en')}">`)
+    .replace('<script type="module"', tag => preloadLinks(modules) + tag)
     .replace(seoPattern, () => `<!-- seo -->\n    ${renderHead(head)}\n    <!-- /seo -->`)
     .replace('<div id="app"></div>', () => `<div id="app">${html}</div>`)
 }
@@ -90,17 +111,18 @@ function writeFile(relativePath, contents) {
 const pages = [
   { url: '/404.html', head: notFoundHead, output: '404.html' },
   { url: '/', head: homeHead, output: 'index.html' },
-  { url: ESSAYS_PATH, head: indexHead, output: 'essays/index.html' },
+  { url: ESSAYS_PATH, head: indexHead, modules: ['src/views/EssaysView.vue'], output: 'essays/index.html' },
   ...essays.map((essay) => ({
     url: essay.path,
     head: essay.head,
+    modules: ['src/views/EssayView.vue', `virtual:edition${essay.path}`],
     output: `${essay.path.slice(1)}/index.html`,
   })),
 ]
 
 for (const page of pages) {
   const html = await render(page.url)
-  writeFile(page.output, buildPage(page.head, html))
+  writeFile(page.output, buildPage(page.head, html, page.modules))
 }
 
 for (const essay of essays) {
@@ -285,6 +307,7 @@ const essaysIndex = {
 
 writeFile('essays/index.json', `${JSON.stringify(essaysIndex, null, 2)}\n`)
 
+fs.unlinkSync(manifestPath)
 fs.rmSync(ssrDir, { recursive: true, force: true })
 
 console.log(`Prerendered ${pages.length} pages, ${essays.length} markdown files, llms.txt, llms-full.txt and essays/index.json.`)

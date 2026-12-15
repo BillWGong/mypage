@@ -1,8 +1,9 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import HomeView from './views/HomeView.vue'
-import EssaysView from './views/EssaysView.vue'
-import EssayView from './views/EssayView.vue'
 import NotFoundView from './views/NotFoundView.vue'
+
+const EssaysView = () => import('./views/EssaysView.vue')
+const EssayView = () => import('./views/EssayView.vue')
 
 export const routes = [
   { path: '/', name: 'home', component: HomeView },
@@ -23,7 +24,7 @@ export const routes = [
 ]
 
 export function createSiteRouter(history = createWebHistory()) {
-  return createRouter({
+  const router = createRouter({
     history,
     routes,
     scrollBehavior(to, from, savedPosition) {
@@ -32,4 +33,12 @@ export function createSiteRouter(history = createWebHistory()) {
       return { top: 0, behavior: 'instant' }
     },
   })
+
+  // Also runs when Vue reuses EssayView for a different slug or language.
+  router.beforeResolve(async (to) => {
+    if (to.name !== 'essay-en' && to.name !== 'essay-zh') return
+    const { prepareEssay } = await import('./lib/essays')
+    await prepareEssay(to.params.slug, to.name === 'essay-zh' ? 'zh' : 'en')
+  })
+  return router
 }
