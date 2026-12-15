@@ -1,4 +1,6 @@
 <script setup>
+import avatar1x from '../../avatar-152.jpg'
+import avatar2x from '../../avatar-304.jpg'
 import { watchEffect } from 'vue'
 import LiangMemorial from '../components/LiangMemorial.vue'
 import PageIcon from '../components/PageIcon.vue'
@@ -48,6 +50,7 @@ watchEffect(() => applyHead(homeHead))
 <template>
   <section class="intro" aria-labelledby="intro-title">
     <div class="intro-heading">
+      <img class="avatar" :src="avatar1x" :srcset="`${avatar1x} 1x, ${avatar2x} 2x`" width="152" height="152" alt="BillW Gong" fetchpriority="high" />
       <div>
         <h1 id="intro-title">hi! i'm BillW<span class="title-dot">.</span></h1>
         <p class="subtitle">Developer & open-source enthusiast</p>
