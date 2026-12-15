@@ -53,15 +53,74 @@ strong { font-weight: 600; color: var(--text); }
 .site-nav { font-family: system-ui, sans-serif; font-size: 13px; letter-spacing: .02em; }
 .site-nav a { color: var(--muted); text-decoration: none; }
 .site-nav a:hover, .site-nav a[aria-current='page'] { color: var(--text); }
-.theme-switcher { position: relative; display: flex; gap: 2px; padding: 3px; border: 1px solid var(--line); border-radius: 22px; }
-.theme-switcher::before { content: ''; position: absolute; top: 3px; left: 3px; width: 32px; height: 30px; border-radius: 50%; background: var(--selected); transition: transform 240ms cubic-bezier(.3, .7, .3, 1), background-color 320ms ease; }
-.theme-switcher.choice-dark::before { transform: translateX(34px); }
-.theme-switcher.choice-system::before { transform: translateX(68px); }
-.theme-switcher button { position: relative; z-index: 1; display: grid; place-items: center; width: 32px; height: 30px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--muted); cursor: pointer; }
-.theme-switcher button:hover { background: var(--surface); color: var(--text); }
-.theme-switcher button[aria-pressed='true'], .theme-switcher button[aria-pressed='true']:hover { background: transparent; color: var(--text); }
-.theme-switcher svg { width: 15px; height: 15px; transition: transform 200ms ease, color 200ms ease; }
-.theme-switcher button:hover svg { transform: scale(1.12); }
+/* Interpolate surfaces while keeping type legible at the middle of a drag. */
+:root.mixing {
+  --ink: clamp(0%, (var(--shade) - 54%) * 100, 100%);
+  --background: color-mix(in srgb, #fbfaf8, #171816 var(--shade));
+  --surface: color-mix(in srgb, #f3f1ed, #20211e var(--shade));
+  --text: color-mix(in srgb, #292b27, #e5e4dd var(--ink));
+  --body: color-mix(in srgb, #484a44, #c0c1b7 var(--ink));
+  --muted: color-mix(in srgb, #6c6b63, #a2a497 var(--ink));
+  --line: color-mix(in srgb, #e3e1da, #32342e var(--shade));
+  --accent: color-mix(in srgb, #66705b, #adb99d var(--ink));
+  --selected: color-mix(in srgb, #e5e3dc, #363930 var(--shade));
+  --focus: color-mix(in srgb, #526647, #c4d4b2 var(--ink));
+}
+:root.mixing, .mixing body, .mixing .page, .mixing .page :not(.theme-switcher *) {
+  transition-property: none;
+}
+/* Only the small lens is filtered. Its duplicated strip moves in the opposite
+   direction so each refracted glyph stays aligned with the real button. */
+.theme-switcher {
+  position: relative; display: flex; flex: none; padding: 3px; isolation: isolate;
+  background: color-mix(in srgb,var(--text) 6%,var(--background));
+  border: 1px solid color-mix(in srgb,var(--text) 10%,transparent);
+  box-shadow: inset 0 1px 3px #0000000b;
+  border-radius: 24px; user-select: none; -webkit-user-select: none;
+  touch-action: pan-y; -webkit-touch-callout: none;
+}
+.theme-switcher button {
+  display: grid; place-items: center; width: 36px; height: 32px;
+  padding: 0; border: 0; border-radius: 20px; background: none;
+  color: var(--muted); cursor: pointer; touch-action: pan-y;
+}
+.theme-switcher button:focus-visible { outline-offset: 2px; border-radius: 20px; }
+.theme-switcher button:hover { color: var(--text); }
+.theme-switcher svg { width: 15px; height: 15px; }
+.theme-switcher .lens-defs { position: absolute; width: 0; height: 0; pointer-events: none; }
+.theme-switcher .lens {
+  position: absolute; top: 3px; left: 3px; width: 36px; height: 32px;
+  pointer-events: none; overflow: hidden; border-radius: 18px;
+  background: color-mix(in srgb,var(--background) 89%,white);
+  color: var(--text);
+  transform: translateX(var(--offset));
+  scale: calc(1 + var(--stretch)*.13) 1;
+  transform-origin: calc(50% + var(--offset)) center;
+  box-shadow: 0 2px 5px #0002, 0 0 1px #0003;
+  transition: box-shadow .3s, scale .24s cubic-bezier(.2,.9,.3,1.35);
+}
+.theme-switcher .lens::after {
+  content: ''; position: absolute; inset: 0; border-radius: inherit;
+  background: radial-gradient(ellipse 65% 48% at var(--glint) 0%,#ffffff80,transparent),
+    linear-gradient(140deg,#ffffff29,transparent 45%,#9991 75%,#ffffff35);
+  box-shadow: inset 0 1px 1px #fffc,inset 1px 0 1px #fff6,inset -1px -1px 1px #fff5,inset 0 -2px 4px #0001;
+}
+.theme-switcher .optics { display: block; width: 100%; height: 100%; filter: url(#theme-refraction); }
+.theme-switcher .reflection {
+  display: flex; width: 108px; height: 100%; align-items: center; justify-content: space-around;
+  transform: translateX(calc(-1 * var(--offset)));
+}
+.theme-switcher .reflection svg { transform: scale(1.09); transition: transform .22s; }
+.theme-switcher.pressed button { cursor: grabbing; }
+.theme-switcher.pressed .lens {
+  scale: calc(1.12 + var(--stretch)*.18) 1.16;
+  box-shadow: 0 5px 12px #0003,0 1px 2px #0002;
+}
+.theme-switcher.pressed .reflection svg { transform: scale(1.18); }
+@media (prefers-reduced-motion: reduce) {
+  .theme-switcher .lens, .theme-switcher.pressed .lens { scale: 1; }
+  .theme-switcher.pressed .reflection svg { transform: scale(1.09); }
+}
 .skip-link { position: fixed; left: 16px; top: 12px; z-index: 2; padding: 8px 16px; background: var(--background); transform: translateY(-160%); }
 .skip-link:focus { transform: translateY(0); }
 main { counter-reset: section; }
