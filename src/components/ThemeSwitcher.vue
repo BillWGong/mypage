@@ -1,10 +1,6 @@
 <script setup>
 import { onMounted, onUnmounted, ref } from 'vue'
 import PageIcon from './PageIcon.vue'
-// Precomputed with @tomagranate/liquid-glass 0.0.2 generateDisplacementMap
-// (36 x 32, radius 16, depth 11, DPR 3). See public/licenses.
-import displacement from './lens.png?inline'
-
 const choices = [
   { value: 'light', icon: 'sun', label: 'Light theme' },
   { value: 'dark', icon: 'moon', label: 'Dark theme' },
@@ -118,25 +114,12 @@ onUnmounted(() => {
   <div class="theme-switcher" :class="{ pressed }" role="group" aria-label="Color theme"
     :style="{ '--offset': position*36+'px', '--stretch':stretch, '--glint': 15+position*35+'%' }">
     <button v-for="(choice,i) in choices" :key="choice.value" type="button" :aria-label="choice.label"
+      :style="{ '--focus-weight': clamp(1-Math.abs(position-i)*1.4) }"
       :title="choice.label" :aria-pressed="selected===i"
       @pointerdown="down($event,i)" @pointermove="move" @pointerup="release($event)"
       @pointercancel="release($event,true)" @lostpointercapture="release($event,true)" @click="click($event,i)">
       <PageIcon :name="choice.icon" />
     </button>
-    <svg class="lens-defs" aria-hidden="true" width="0" height="0">
-      <defs>
-        <filter id="theme-refraction" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
-          <feImage :href="displacement" preserveAspectRatio="none" width="100%" height="100%" result="map" />
-          <feDisplacementMap in="SourceGraphic" in2="map" scale="-9" xChannelSelector="R" yChannelSelector="G"/>
-        </filter>
-      </defs>
-    </svg>
-    <span class="lens" aria-hidden="true">
-      <span class="optics">
-        <span class="reflection">
-          <PageIcon v-for="choice in choices" :key="choice.value" :name="choice.icon"/>
-        </span>
-      </span>
-    </span>
+    <span class="lens" aria-hidden="true"></span>
   </div>
 </template>
