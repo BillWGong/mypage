@@ -78,12 +78,15 @@
       (function () {
         var root = document.documentElement
         var meta = document.querySelector('meta[name="theme-color"]')
+        var scheme = document.querySelector('meta[name="color-scheme"]')
         var preference = 'system'
         try { preference = localStorage.getItem('billw-theme') || 'system' } catch (err) {}
         function apply(value) {
           var dark = value === 'dark' || (value !== 'light' && window.matchMedia &&
             window.matchMedia('(prefers-color-scheme: dark)').matches)
+          root.setAttribute('data-theme-preference', value)
           root.setAttribute('data-theme', dark ? 'dark' : 'light')
+          if (scheme) scheme.content = value === 'system' ? 'light dark' : dark ? 'dark' : 'only light'
           if (meta) meta.setAttribute('content', dark ? '#171816' : '#fbfaf8')
         }
         apply(preference)

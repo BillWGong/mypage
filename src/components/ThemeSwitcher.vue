@@ -19,7 +19,11 @@ const toneAt = x => x <= 1 ? x : 1 + (tone(2)-1)*(x-1)
 
 function applyTheme() {
   const dark = tone(selected.value)
+  const preference = choices[selected.value].value
+  root.dataset.themePreference = preference
   root.dataset.theme = dark ? 'dark' : 'light'
+  const scheme = preference === 'system' ? 'light dark' : dark ? 'dark' : 'only light'
+  document.querySelector('meta[name="color-scheme"]')?.setAttribute('content', scheme)
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content',dark ? '#171816' : '#fbfaf8')
 }
 function paint(x, shade) {
@@ -106,11 +110,9 @@ onMounted(() => {
   root = document.documentElement
   media = mediaQuery('(prefers-color-scheme: dark)')
   motion = mediaQuery('(prefers-reduced-motion: reduce)')
-  try {
-    const value = localStorage.getItem('billw-theme')
-    const index = choices.findIndex(choice => choice.value === value)
-    if (index >= 0) selected.value = index
-  } catch {}
+  // Keep a choice made before hydration or when storage is unavailable.
+  const index = choices.findIndex(choice => choice.value === root.dataset.themePreference)
+  if (index >= 0) selected.value = index
   canMix = window.CSS?.supports?.('color', 'color-mix(in srgb, black 50%, white)') &&
     !!window.requestAnimationFrame && !!window.cancelAnimationFrame
   stopMedia = listenMedia(media, systemChanged)

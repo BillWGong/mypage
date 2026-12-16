@@ -30,6 +30,9 @@
   --focus: #c4d4b2;
 }
 
+/* Manual light mode should not be reinterpreted by automatic darkening. */
+:root[data-theme-preference="light"] { color-scheme: only light; }
+
 * { box-sizing: border-box; }
 html { min-width: 280px; scroll-behavior: smooth; background: var(--background); transition: background-color 320ms ease; }
 body { margin: 0; font-size: 18px; line-height: 1.7; transition: color 320ms ease; }
@@ -396,4 +399,20 @@ footer svg { width: 12px; height: 12px; }
   .stage .signature { width: 52px; justify-self: start; transform: none!important; }
   .stage .enter { display: none; }
   .signature svg > g > path, .signature .period { animation: none; translate: none !important; }
+}
+
+
+/* Older Blink still runs ordinary CSS transitions even when mixing is off.
+   Paint the canvas and the body together and keep hover transforms intact. */
+@supports not (color: color-mix(in srgb, black 50%, white)) {
+  html, body {
+    background-color: var(--background);
+    color: var(--text);
+    transition: none;
+  }
+  .page, .page *, .page *::before, .page *::after {
+    transition: opacity 320ms ease;
+  }
+  .stage .enter, .signature .period { transition: none; }
+  .project-link svg { transition: transform 180ms ease; }
 }
