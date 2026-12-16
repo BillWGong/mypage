@@ -45,7 +45,7 @@ p, h1, h2, dl, dd, ul { margin: 0; }
 ul { padding: 0; }
 strong { font-weight: 600; color: var(--text); }
 
-.page { width: min(100% - 64px, 704px); margin: 0 auto; padding: 36px 0 28px; }
+.page { width: calc(100% - 64px); max-width: 704px; margin: 0 auto; padding: 36px 0 28px; }
 .masthead { display: flex; align-items: center; justify-content: space-between; margin-bottom: 56px; }
 .wordmark { font-size: 23px; font-weight: 500; letter-spacing: -1px; text-decoration: none; }
 .wordmark span, .title-dot { color: var(--accent); }
@@ -119,6 +119,10 @@ strong { font-weight: 600; color: var(--text); }
 @media (prefers-reduced-motion: reduce) {
   .theme-switcher .lens, .theme-switcher.pressed .lens { scale: 1; }
   .theme-switcher button svg, .theme-switcher.pressed button svg { transform: none; }
+}
+@supports not (color: color-mix(in srgb, black 50%, white)) {
+  .theme-switcher { background: var(--surface); border: 1px solid var(--line); }
+  .theme-switcher .lens { background: var(--selected); }
 }
 .skip-link { position: fixed; left: 16px; top: 12px; z-index: 2; padding: 8px 16px; background: var(--background); transform: translateY(-160%); }
 .skip-link:focus { transform: translateY(0); }
@@ -293,12 +297,13 @@ footer svg { width: 12px; height: 12px; }
 /* The sticky cover and the reading column share a single 704px grid. */
 .page.home { padding-top: 0; }
 .cover {
-  --screen: max(360px, 100svh);
+  --screen: 100vh;
   --landing: 132px;
   height: calc(2 * var(--screen) - var(--landing));
   margin-bottom: calc(var(--landing) - var(--screen));
   pointer-events: none;
 }
+@supports (height: 100svh) { .cover { --screen: max(360px, 100svh); } }
 .stage {
   height: var(--screen);
   position: sticky;
@@ -318,7 +323,8 @@ footer svg { width: 12px; height: 12px; }
 }
 .signature {
   display: block;
-  width: min(63vw, 54svh, 432px);
+  width: 63vw;
+  max-width: 432px;
   color: var(--text);
   line-height: 0;
   transform-origin: center;
@@ -353,13 +359,17 @@ footer svg { width: 12px; height: 12px; }
 }
 .enter {
   position: absolute;
-  bottom: max(34px,6svh);
+  bottom: 34px;
   font: 500 13px/1.4 system-ui,sans-serif;
   color: var(--muted);
   padding: 14px;
   text-decoration: none;
   opacity: var(--fade,1);
   animation: invitation .65s .75s backwards;
+}
+@supports (height: 100svh) {
+  .signature { width: min(63vw, 54svh, 432px); }
+  .enter { bottom: max(34px,6svh); }
 }
 .stage .enter { transition: color .25s; }
 .enter span { display: inline-block; margin-left: 6px; transition: transform .35s ease; }

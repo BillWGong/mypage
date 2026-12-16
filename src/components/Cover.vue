@@ -5,13 +5,14 @@ let introComplete = false
 
 <script setup>
 import { onMounted, onUnmounted, ref } from 'vue'
+import { mediaQuery, listenMedia } from '../lib/media'
 import Signature from './Signature.vue'
 import ThemeSwitcher from './ThemeSwitcher.vue'
 
 const cover = ref(null)
 const stage = ref(null)
 const mark = ref(null)
-let frame, media, distance, dx, dy, scale, last
+let frame, media, stopMedia, distance, dx, dy, scale, last
 const alreadySeen = introComplete
 let settled = alreadySeen
 
@@ -67,15 +68,15 @@ function jump(e,href){
 }
 onMounted(()=>{
   if (alreadySeen) return
-  media=matchMedia('(prefers-reduced-motion: reduce), (max-height:359px)')
-  media.addEventListener('change',measure)
+  media=mediaQuery('(prefers-reduced-motion: reduce), (max-height:359px)')
+  stopMedia = listenMedia(media, measure)
   window.addEventListener('resize',measure)
   window.addEventListener('scroll',schedule,{passive:true})
   measure()
 })
 onUnmounted(()=>{
   cancelAnimationFrame(frame)
-  media?.removeEventListener('change',measure)
+  stopMedia?.()
   window.removeEventListener('resize',measure)
   window.removeEventListener('scroll',schedule)
 })

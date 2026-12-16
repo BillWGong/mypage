@@ -81,9 +81,9 @@ export default defineConfig(({ isSsrBuild }) => ({
   define: { __VUE_OPTIONS_API__: false },
   build: {
     manifest: !isSsrBuild,
-    target: 'es2019',
-    // Keep the original Vite 8 CSS output and animation semantics.
-    cssTarget: ['chrome111', 'edge111', 'firefox114', 'safari16.4', 'ios16.4'],
+    target: ['chrome70', 'es2019'],
+    // Retain media queries and declarations understood by older Chromium WebViews.
+    cssTarget: ['chrome70', 'edge111', 'firefox114', 'safari16.4', 'ios16.4'],
   },
   plugins: [vue(), essaysContent(), essaysRoutes()],
   base: process.env.VITE_BASE_PATH || '/',
