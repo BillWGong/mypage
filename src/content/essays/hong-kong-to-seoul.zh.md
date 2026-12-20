@@ -12,7 +12,7 @@ cover: "/essays/hong-kong-to-seoul/cover.jpg"
 coverAlt: "香港与首尔分列水面两岸，一根红色网线连接两侧的服务器。"
 coverWidth: 1800
 coverHeight: 720
-externalLinks: []
+externalLinks: [{"label": "X Articles", "url": "https://x.com/yankaxh1207/status/2134652781445161168"}, {"label": "Zhihu", "url": "https://zhuanlan.zhihu.com/p/2118106409187422653"}]
 draft: false
 ---
 
