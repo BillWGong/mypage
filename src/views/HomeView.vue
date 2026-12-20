@@ -2,9 +2,15 @@
 import avatar1x from '../../avatar-152.jpg'
 import avatar2x from '../../avatar-304.jpg'
 import { watchEffect } from 'vue'
+import { essays } from 'virtual:essays'
 import LiangMemorial from '../components/LiangMemorial.vue'
 import PageIcon from '../components/PageIcon.vue'
 import { applyHead, homeHead } from '../lib/head'
+
+const recentEssays = essays.filter(essay => essay.language === 'en').slice(0, 2).map(essay => ({
+  ...essay,
+  chinese: essays.find(other => other.translationGroup === essay.translationGroup && other.language === 'zh'),
+}))
 
 const facts = [
   { label: 'Stack', value: 'TypeScript · Python · Astro · Cloudflare Workers · Node.js' },
@@ -101,8 +107,11 @@ watchEffect(() => applyHead(homeHead))
   <section class="section-row" aria-labelledby="writing-title">
     <h2 id="writing-title">writing</h2>
     <div>
-      <RouterLink class="project-link" to="/essays/which-part-would-you-do-again">Which Part Would You Do Again?</RouterLink>
-      <p class="project-links"><RouterLink to="/essays">All essays →</RouterLink><RouterLink to="/essays/which-part-would-you-do-again/zh">简体中文</RouterLink></p>
+      <p v-for="essay in recentEssays" :key="essay.id" class="recent-essay">
+        <RouterLink class="project-link" :to="essay.path">{{ essay.title }}</RouterLink>
+        <RouterLink v-if="essay.chinese" :to="essay.chinese.path" lang="zh-CN" :aria-label="essay.chinese.title">简体中文</RouterLink>
+      </p>
+      <p class="project-links"><RouterLink to="/essays">All essays →</RouterLink></p>
     </div>
   </section>
 
