@@ -69,7 +69,7 @@ export function isAnalyticsEnabled() {
   return Boolean(import.meta.env.VITE_API_BASE_URL)
 }
 
-export async function apiFetch(path, { method = 'GET', body, headers = {}, timeout = 4000, keepalive = false } = {}) {
+export async function apiFetch(path, { method = 'GET', body, headers = {}, timeout = 8000, keepalive = false } = {}) {
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), timeout)
   const requestHeaders = { Accept: 'application/json', ...headers }
@@ -147,7 +147,7 @@ export async function setLike(articleId, action) {
 
 export async function fetchComments(articleId, cursor = 0) {
   const query = cursor ? `?cursor=${cursor}&limit=20` : '?limit=20'
-  return apiFetch(`/v1/articles/${encodeURIComponent(articleId)}/comments${query}`, { timeout: 5000 })
+  return apiFetch(`/v1/articles/${encodeURIComponent(articleId)}/comments${query}`, { timeout: 8000 })
 }
 
 export async function postComment(articleId, payload) {
@@ -155,13 +155,13 @@ export async function postComment(articleId, payload) {
     method: 'POST',
     headers: visitorHeaders(),
     body: payload,
-    timeout: 8000,
+    timeout: 10000,
   })
 }
 
 export async function fetchGuestbook(cursor = 0) {
   const query = cursor ? `?cursor=${cursor}&limit=20` : '?limit=20'
-  return apiFetch(`/v1/guestbook${query}`, { timeout: 5000 })
+  return apiFetch(`/v1/guestbook${query}`, { timeout: 8000 })
 }
 
 export async function postGuestbook(payload) {
@@ -169,7 +169,7 @@ export async function postGuestbook(payload) {
     method: 'POST',
     headers: visitorHeaders(),
     body: payload,
-    timeout: 8000,
+    timeout: 10000,
   })
 }
 
@@ -231,6 +231,7 @@ function sendPageView(info, navigation, referrerHost) {
       method: 'POST',
       headers: { 'X-Visitor-Id': visitorId, 'X-BillW-Client': '1' },
       body,
+      timeout: 4000,
       keepalive: true,
     }).catch((error) => {
       // At most one retry, reusing the same eventId for idempotency.
