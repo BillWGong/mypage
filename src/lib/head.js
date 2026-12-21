@@ -50,6 +50,75 @@ export const notFoundHead = {
   jsonLd: null,
 }
 
+function bilingualPageHead({ enPath, zhPath, enTitle, zhTitle, enDescription, zhDescription }, language) {
+  const zh = language === 'zh'
+  const canonical = `${SITE}${zh ? zhPath : enPath}`
+  const title = zh ? zhTitle : enTitle
+  const description = zh ? zhDescription : enDescription
+  return {
+    htmlLang: zh ? 'zh-CN' : 'en',
+    title,
+    description,
+    canonical,
+    type: 'website',
+    alternates: [
+      { hreflang: 'en', href: `${SITE}${enPath}` },
+      { hreflang: 'zh-CN', href: `${SITE}${zhPath}` },
+      { hreflang: 'x-default', href: `${SITE}${enPath}` },
+    ],
+    og: {
+      title,
+      description,
+      url: canonical,
+      image: `${SITE}/og.png`,
+      imageWidth: 1200,
+      imageHeight: 630,
+      imageAlt: 'BillW Gong — developer & builder',
+      locale: zh ? 'zh_CN' : 'en_US',
+      localeAlternate: [zh ? 'en_US' : 'zh_CN'],
+      publishedTime: '',
+    },
+    twitter: {
+      card: 'summary_large_image',
+      title,
+      description,
+      image: `${SITE}/og.png`,
+    },
+    jsonLd: {
+      '@context': 'https://schema.org',
+      '@type': 'WebPage',
+      '@id': `${canonical}#webpage`,
+      name: title,
+      url: canonical,
+      inLanguage: zh ? 'zh-CN' : 'en',
+      description,
+      isPartOf: { '@type': 'WebSite', '@id': `${SITE}/#website`, url: `${SITE}/`, name: AUTHOR },
+    },
+  }
+}
+
+export function guestbookHead(language = 'en') {
+  return bilingualPageHead({
+    enPath: '/guestbook',
+    zhPath: '/guestbook/zh',
+    enTitle: `Guestbook — ${AUTHOR}`,
+    zhTitle: `留言板 — ${AUTHOR}`,
+    enDescription: 'Leave a note for BillW Gong. No account needed — messages appear after review.',
+    zhDescription: '给 BillW 留言。无需注册，留言审核通过后显示。',
+  }, language)
+}
+
+export function privacyHead(language = 'en') {
+  return bilingualPageHead({
+    enPath: '/privacy',
+    zhPath: '/privacy/zh',
+    enTitle: `Privacy & analytics — ${AUTHOR}`,
+    zhTitle: `隐私与访问统计 — ${AUTHOR}`,
+    enDescription: 'How billw.top collects anonymous page-view statistics and handles comments, likes and guestbook messages.',
+    zhDescription: 'billw.top 如何收集匿名访问统计，以及如何处理点赞、评论与留言。',
+  }, language)
+}
+
 function setMeta(attribute, key, value) {
   const selector = `meta[${attribute}="${key}"]`
   let element = document.head.querySelector(selector)

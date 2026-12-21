@@ -4,6 +4,8 @@ import NotFoundView from './views/NotFoundView.vue'
 
 const EssaysView = () => import('./views/EssaysView.vue')
 const EssayView = () => import('./views/EssayView.vue')
+const GuestbookView = () => import('./views/GuestbookView.vue')
+const PrivacyView = () => import('./views/PrivacyView.vue')
 
 export const routes = [
   { path: '/', name: 'home', component: HomeView },
@@ -20,6 +22,10 @@ export const routes = [
     component: EssayView,
     props: (route) => ({ slug: route.params.slug, language: 'zh' }),
   },
+  { path: '/guestbook', name: 'guestbook', component: GuestbookView, props: { language: 'en' } },
+  { path: '/guestbook/zh', name: 'guestbook-zh', component: GuestbookView, props: { language: 'zh' } },
+  { path: '/privacy', name: 'privacy', component: PrivacyView, props: { language: 'en' } },
+  { path: '/privacy/zh', name: 'privacy-zh', component: PrivacyView, props: { language: 'zh' } },
   { path: '/:pathMatch(.*)*', name: 'not-found', component: NotFoundView },
 ]
 

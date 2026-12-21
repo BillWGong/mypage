@@ -1,12 +1,16 @@
 import { createApp, createSSRApp } from 'vue'
 import App from './App.vue'
 import { createSiteRouter } from './router'
+import { initAnalytics } from './lib/insights'
 import './style.css'
 
 const container = document.querySelector('#app')
 const prerendered = container.hasChildNodes()
 const app = prerendered ? createSSRApp(App) : createApp(App)
 const router = createSiteRouter()
+
+// Register the tracker before the router starts its initial navigation.
+initAnalytics(router)
 
 // A tab left open across deploys can reference a retired hashed route chunk.
 // Only retry client navigations, never reload a failing initial request.

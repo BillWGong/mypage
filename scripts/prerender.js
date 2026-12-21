@@ -2,7 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { AUTHOR, ESSAYS_PATH, FEED_PATH, SITE_URL, loadEssays } from './essays.js'
-import { homeHead, notFoundHead } from '../src/lib/head.js'
+import { guestbookHead, homeHead, notFoundHead, privacyHead } from '../src/lib/head.js'
 
 const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const distDir = path.join(projectRoot, 'dist')
@@ -118,6 +118,10 @@ const pages = [
     modules: ['src/views/EssayView.vue', `virtual:edition${essay.path}`],
     output: `${essay.path.slice(1)}/index.html`,
   })),
+  { url: '/guestbook', head: guestbookHead('en'), modules: ['src/views/GuestbookView.vue'], output: 'guestbook/index.html' },
+  { url: '/guestbook/zh', head: guestbookHead('zh'), modules: ['src/views/GuestbookView.vue'], output: 'guestbook/zh/index.html' },
+  { url: '/privacy', head: privacyHead('en'), modules: ['src/views/PrivacyView.vue'], output: 'privacy/index.html' },
+  { url: '/privacy/zh', head: privacyHead('zh'), modules: ['src/views/PrivacyView.vue'], output: 'privacy/zh/index.html' },
 ]
 
 for (const page of pages) {
@@ -202,6 +206,30 @@ for (const essay of essays) {
   </url>`)
 }
 
+for (const page of [
+  { en: '/guestbook', zh: '/guestbook/zh' },
+  { en: '/privacy', zh: '/privacy/zh' },
+]) {
+  sitemapEntries.push(`  <url>
+    <loc>${SITE_URL}${page.en}</loc>
+    <lastmod>${latestUpdate}</lastmod>
+    <xhtml:link rel="alternate" hreflang="en" href="${SITE_URL}${page.en}" />
+    <xhtml:link rel="alternate" hreflang="zh-CN" href="${SITE_URL}${page.zh}" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="${SITE_URL}${page.en}" />
+    <changefreq>monthly</changefreq>
+    <priority>0.5</priority>
+  </url>`)
+  sitemapEntries.push(`  <url>
+    <loc>${SITE_URL}${page.zh}</loc>
+    <lastmod>${latestUpdate}</lastmod>
+    <xhtml:link rel="alternate" hreflang="en" href="${SITE_URL}${page.en}" />
+    <xhtml:link rel="alternate" hreflang="zh-CN" href="${SITE_URL}${page.zh}" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="${SITE_URL}${page.en}" />
+    <changefreq>monthly</changefreq>
+    <priority>0.5</priority>
+  </url>`)
+}
+
 const sitemap = `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
 ${sitemapEntries.join('\n')}
@@ -238,6 +266,8 @@ const llms = `# ${AUTHOR}
 
 - [Home](${SITE_URL}/): Personal site, projects, and contact details.
 - [Essays](${SITE_URL}${ESSAYS_PATH}): All essays, with English and Simplified Chinese editions.
+- [Guestbook](${SITE_URL}/guestbook): Public guestbook with English and Simplified Chinese pages.
+- [Privacy](${SITE_URL}/privacy): How anonymous page-view statistics and interactions handle data.
 - [Essays RSS feed](${SITE_URL}${FEED_PATH}): Single feed covering every essay version.
 - [Essay index (JSON)](${SITE_URL}${ESSAYS_PATH}/index.json): Machine-readable map of every edition, its Markdown file and external publications.
 

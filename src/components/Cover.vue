@@ -4,10 +4,16 @@ let introComplete = false
 </script>
 
 <script setup>
-import { onMounted, onUnmounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { useRoute } from 'vue-router'
 import { mediaQuery, listenMedia } from '../lib/media'
+import { routeLanguage, t } from '../lib/i18n'
 import Signature from './Signature.vue'
 import ThemeSwitcher from './ThemeSwitcher.vue'
+
+const route = useRoute()
+const lang = computed(() => routeLanguage(route))
+const guestbookPath = computed(() => (lang.value === 'zh' ? '/guestbook/zh' : '/guestbook'))
 
 const cover = ref(null)
 const stage = ref(null)
@@ -86,7 +92,10 @@ onUnmounted(()=>{
   <div ref="cover" class="cover" :class="{ 'is-settled': alreadySeen }">
     <header ref="stage" class="stage">
       <div class="bar">
-        <nav class="site-nav"><RouterLink to="/essays">Essays</RouterLink></nav>
+        <nav class="site-nav" aria-label="Primary">
+          <RouterLink to="/essays">Essays</RouterLink>
+          <RouterLink :to="guestbookPath">{{ t(lang, 'nav.guestbook') }}</RouterLink>
+        </nav>
         <ThemeSwitcher />
       </div>
       <a ref="mark" class="signature" href="#main" aria-label="BillW Gong — about" @click="jump($event,'#main')"><Signature /></a>
