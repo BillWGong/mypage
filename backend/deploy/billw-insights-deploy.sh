@@ -2,6 +2,7 @@
 # Installed on the Seoul VPS as /usr/local/sbin/billw-insights-deploy (root:root 750).
 # Invoked by the low-privilege billwdeploy account through a single sudo rule.
 set -euo pipefail
+umask 027
 
 APP_DIR=/opt/billw-insights
 RELEASES="$APP_DIR/releases"
@@ -30,8 +31,9 @@ ARTIFACT="$INCOMING_DIR/$SHA.tar.gz"
 [[ -f "$ARTIFACT" ]] || fail "artifact not found: $ARTIFACT"
 
 # Run a command as the service account with the production environment loaded.
+RUNUSER="$(command -v runuser || echo /usr/sbin/runuser)"
 run_as_billw() {
-  runuser -u billw -p -- bash -c 'set -a; . "$1"; set +a; shift; exec "$@"' bash "$ENV_FILE" "$@"
+  "$RUNUSER" -u billw -p -- bash -c 'set -a; . "$1"; set +a; shift; exec "$@"' bash "$ENV_FILE" "$@"
 }
 
 mkdir -p "$RELEASES"
@@ -44,7 +46,9 @@ tar -xzf "$ARTIFACT" -C "$STAGE"
 [[ -x "$STAGE/billw-insights" ]] || fail "artifact does not contain billw-insights binary"
 chmod 755 "$STAGE/billw-insights"
 if [[ -f "$STAGE/billw-insights.sha256" ]]; then
-  (cd "$STAGE" && sha256sum -c billw-insights.sha256) || fail "artifact checksum mismatch"
+  expected="$(awk '{print $1}' "$STAGE/billw-insights.sha256" | head -n1)"
+  actual="$(sha256sum "$STAGE/billw-insights" | awk '{print $1}')"
+  [[ "$expected" == "$actual" ]] || fail "artifact checksum mismatch"
 fi
 
 RELEASE="$RELEASES/$SHA"

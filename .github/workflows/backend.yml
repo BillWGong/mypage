@@ -62,7 +62,7 @@ jobs:
           CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath \
             -ldflags "-s -w -X main.version=${GITHUB_SHA::7} -X main.commit=${GITHUB_SHA}" \
             -o ../billw-insights ./cmd/billw-insights
-          sha256sum ../billw-insights > ../billw-insights.sha256
+          (cd .. && sha256sum billw-insights > billw-insights.sha256)
 
       - name: Package artifact
         run: |
