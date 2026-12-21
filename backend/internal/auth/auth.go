@@ -28,12 +28,15 @@ const (
 	argonThreads = 2
 	argonKeyLen  = 32
 	saltLen      = 16
+	// MinPasswordLength is deliberately low so the site owner can pick a short
+	// password if they want; login rate limiting still applies.
+	MinPasswordLength = 6
 )
 
 // HashPassword encodes a password using Argon2id with a random salt.
 func HashPassword(password string) (string, error) {
-	if len(password) < 10 {
-		return "", errors.New("password must be at least 10 characters")
+	if len(password) < MinPasswordLength {
+		return "", errors.New("password must be at least 6 characters")
 	}
 	salt := make([]byte, saltLen)
 	if _, err := rand.Read(salt); err != nil {
@@ -145,6 +148,47 @@ func (s *Service) SetPassword(ctx context.Context, username, password string) er
 		return err
 	}
 	if _, err := tx.ExecContext(ctx, `DELETE FROM admin_sessions WHERE user_id IN (SELECT id FROM admin_users WHERE username = ?)`, username); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+// SetCredentials renames an existing admin account and sets a new password in
+// one transaction, invalidating all of its sessions.
+func (s *Service) SetCredentials(ctx context.Context, currentUsername, newUsername, password string) error {
+	currentUsername = strings.TrimSpace(currentUsername)
+	newUsername = strings.TrimSpace(newUsername)
+	if newUsername == "" || len(newUsername) > 64 {
+		return errors.New("invalid username")
+	}
+	hash, err := HashPassword(password)
+	if err != nil {
+		return err
+	}
+	now := s.Now().Unix()
+	tx, err := s.Store.W.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	var id int64
+	if err := tx.QueryRowContext(ctx, `SELECT id FROM admin_users WHERE username = ?`, currentUsername).Scan(&id); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return fmt.Errorf("admin user %q not found", currentUsername)
+		}
+		return err
+	}
+	var conflict int
+	if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM admin_users WHERE username = ? AND id <> ?`, newUsername, id).Scan(&conflict); err != nil {
+		return err
+	}
+	if conflict > 0 {
+		return fmt.Errorf("username %q already exists", newUsername)
+	}
+	if _, err := tx.ExecContext(ctx, `UPDATE admin_users SET username = ?, password_hash = ?, updated_at = ? WHERE id = ?`, newUsername, hash, now, id); err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM admin_sessions WHERE user_id = ?`, id); err != nil {
 		return err
 	}
 	return tx.Commit()
