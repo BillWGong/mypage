@@ -2,6 +2,9 @@
 import { computed, watchEffect } from 'vue'
 import NotFoundView from './NotFoundView.vue'
 import CopyForAi from '../components/CopyForAi.vue'
+import ArticleViews from '../components/ArticleViews.vue'
+import LikeButton from '../components/LikeButton.vue'
+import CommentSection from '../components/CommentSection.vue'
 import { coverSrcset, findEssay, versionsOf } from '../lib/essays'
 import { applyHead } from '../lib/head'
 
@@ -26,7 +29,7 @@ watchEffect(() => essay.value && applyHead(essay.value.head))
     <p class="essay-back" lang="en"><RouterLink to="/essays">Back to Essays</RouterLink></p>
 
     <header class="essay-header">
-      <p class="eyebrow" lang="en">Essay · <time :datetime="essay.publishedAt">{{ essay.dateLabel }}</time></p>
+      <p class="eyebrow" lang="en">Essay · <time :datetime="essay.publishedAt">{{ essay.dateLabel }}</time><ArticleViews :article-id="essay.translationGroup" :language="essay.language" /></p>
       <h1>{{ essay.title }}</h1>
       <p class="essay-byline">{{ essay.author }}</p>
       <p class="essay-deck">{{ essay.description }}</p>
@@ -76,6 +79,15 @@ watchEffect(() => essay.value && applyHead(essay.value.head))
       </p>
       <p class="essay-archive">This is the official archived edition of this essay, with the complete text available in HTML and Markdown.</p>
     </footer>
+
+    <section class="essay-engagement" :aria-label="essay.language === 'zh' ? '互动' : 'Engagement'">
+      <LikeButton :article-id="essay.translationGroup" :language="essay.language" />
+      <CommentSection
+        :key="`${essay.translationGroup}-${essay.language}`"
+        :article-id="essay.translationGroup"
+        :language="essay.language"
+      />
+    </section>
   </article>
 
   <NotFoundView v-else />
