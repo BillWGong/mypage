@@ -46,12 +46,22 @@ const nav = computed(() => [
   { name: 'overview', to: '/', label: t('nav.overview') },
   { name: 'analytics', to: '/analytics', label: t('nav.analytics') },
 ])
+const identityNav = computed(() => [
+  { name: 'visitors', to: '/visitors', label: t('nav.visitors') },
+  { name: 'verifications', to: '/verification', label: t('nav.verification') },
+])
 const engagementNav = computed(() => [
   { name: 'likes', to: '/engagement/likes', label: t('nav.likes') },
+  { name: 'comment-likes', to: '/engagement/comment-likes', label: t('nav.commentLikes') },
   { name: 'comments', to: '/engagement/comments', label: t('nav.comments') },
   { name: 'guestbook', to: '/engagement/guestbook', label: t('nav.guestbook') },
   { name: 'moderation', to: '/engagement/moderation', label: t('nav.moderation') },
   { name: 'reports', to: '/engagement/reports', label: t('nav.reports') },
+])
+const emailNav = computed(() => [
+  { name: 'email', to: '/email', label: t('nav.email') },
+  { name: 'templates', to: '/email/templates', label: t('nav.templates') },
+  { name: 'compose', to: '/email/compose', label: t('nav.compose') },
 ])
 </script>
 
@@ -67,6 +77,18 @@ const engagementNav = computed(() => [
         <RouterLink v-for="item in nav" :key="item.name" class="nav-link" :to="item.to" :class="{ active: route.name === item.name }">
           {{ item.label }}
         </RouterLink>
+
+        <p class="nav-heading">{{ t('nav.visitors') }}</p>
+        <RouterLink
+          v-for="item in identityNav"
+          :key="item.name"
+          class="nav-link nav-sub"
+          :to="item.to"
+          :class="{ active: route.name === item.name }"
+        >
+          {{ item.label }}
+        </RouterLink>
+
         <p class="nav-heading">{{ t('nav.engagement') }}</p>
         <RouterLink
           v-for="item in engagementNav"
@@ -77,7 +99,21 @@ const engagementNav = computed(() => [
         >
           {{ item.label }}
         </RouterLink>
+
+        <p class="nav-heading">{{ t('nav.email') }}</p>
+        <RouterLink
+          v-for="item in emailNav"
+          :key="item.name"
+          class="nav-link nav-sub"
+          :to="item.to"
+          :class="{ active: route.name === item.name }"
+        >
+          {{ item.label }}
+        </RouterLink>
+
         <p class="nav-heading">&nbsp;</p>
+        <RouterLink class="nav-link" to="/mail" :class="{ active: route.name === 'mail' }">{{ t('nav.mail') }}</RouterLink>
+        <RouterLink class="nav-link" to="/settings" :class="{ active: route.name === 'settings' }">{{ t('nav.settings') }}</RouterLink>
         <RouterLink class="nav-link" to="/system" :class="{ active: route.name === 'system' }">{{ t('nav.system') }}</RouterLink>
       </nav>
     </aside>

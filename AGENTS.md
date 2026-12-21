@@ -31,4 +31,5 @@ cd insights && npm install && npm run build   # 产物 dist/ 需复制到 backen
 - **安全**：公开写入必须幂等/原子（点赞使用明确目标状态 `like`/`unlike`，不依赖 toggle）；评论/留言默认 `pending`，Markdown 仅服务端 `goldmark` + `bluemonday` 清洗后输出；管理 API 必须会话 + CSRF + 同源校验；Turnstile 在缺少正式 Key 的生产环境禁用评论/留言写入，测试 Key 仅限非生产。
 - **部署**：GitHub Actions 使用低权限 `billwdeploy` 账户（仅允许执行 `/usr/local/sbin/billw-insights-deploy <sha>`），禁止配置 root SSH。服务以 `billw` 系统用户运行。不得修改现有 DSH Insights、LMWiki、MySQL、Nginx 其他 vhost、SSH 配置、UFW。
 - **测试**：后端改动必须通过 `go vet ./...` 与 `go test -race ./...`；数据库迁移、WAL 备份恢复、XSS/SQLi/限流/CSRF 必须有自动化测试；正式数据只来自真实访问，测试使用临时数据库。
+- **身份与邮件（v2）**：访客身份使用邮箱验证（令牌仅存 SHA-256 摘要、30 分钟一次性、数据库+内存双重限流），与匿名分析 `visitors` 表严格隔离；公开 API 不返回邮箱或哈希；人工认证与邮箱验证是两个独立状态，认证必须绑定稳定 `visitor_id`；站主公开身份为 `BillW Gong`，管理员用户名不得出现在公开接口；前台站主模式只用一次性授权码换取 host-only HttpOnly Cookie，绝不跨子域共享管理员 Cookie，也不在 localStorage 存管理员 Token；评论/留言点赞使用显式 `like`/`unlike` 幂等接口并禁止自赞；置顶每个区块最多 1 条（部分唯一索引）；邮件队列必须持久化、幂等、遵守偏好与退订、失败可重试且不伪造成功；模板变量用 `html/template` 自动转义；外部邮件 HTML 必须净化并默认阻止远程图片；不得购买第三方付费邮件服务、不得绕过服务商端口限制。
 - **敏感信息**：不得提交密钥、密码、服务器凭据；服务器环境配置在 `/etc/billw-insights/env`（`root:billw 640`），GitHub Secrets 仅保存部署主机与部署密钥。

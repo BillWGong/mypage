@@ -44,14 +44,20 @@ func (s *Server) handleSystem(w http.ResponseWriter, r *http.Request, _ *auth.Se
 
 	counts := map[string]int64{}
 	countQueries := map[string]string{
-		"visitors":    `SELECT COUNT(*) FROM visitors`,
-		"pageViews":   `SELECT COUNT(*) FROM page_views`,
-		"likes":       `SELECT COUNT(*) FROM likes`,
-		"comments":    `SELECT COUNT(*) FROM comments WHERE scope = 'article'`,
-		"guestbook":   `SELECT COUNT(*) FROM comments WHERE scope = 'guestbook'`,
-		"pending":     `SELECT COUNT(*) FROM comments WHERE status = 'pending'`,
-		"openReports": `SELECT COUNT(*) FROM reports WHERE status = 'open'`,
-		"articles":    `SELECT COUNT(*) FROM articles`,
+		"visitors":         `SELECT COUNT(*) FROM visitors`,
+		"pageViews":        `SELECT COUNT(*) FROM page_views`,
+		"likes":            `SELECT COUNT(*) FROM likes`,
+		"comments":         `SELECT COUNT(*) FROM comments WHERE scope = 'article'`,
+		"guestbook":        `SELECT COUNT(*) FROM comments WHERE scope = 'guestbook'`,
+		"pending":          `SELECT COUNT(*) FROM comments WHERE status = 'pending'`,
+		"openReports":      `SELECT COUNT(*) FROM reports WHERE status = 'open'`,
+		"articles":         `SELECT COUNT(*) FROM articles`,
+		"visitorAccounts":  `SELECT COUNT(*) FROM visitor_accounts`,
+		"verifiedVisitors": `SELECT COUNT(*) FROM visitor_accounts WHERE verified_at IS NOT NULL`,
+		"commentLikes":     `SELECT COUNT(*) FROM comment_likes`,
+		"pinned":           `SELECT COUNT(*) FROM comments WHERE pinned_at IS NOT NULL`,
+		"mailQueued":       `SELECT COUNT(*) FROM email_jobs WHERE status = 'queued'`,
+		"mailFailed":       `SELECT COUNT(*) FROM email_jobs WHERE status = 'failed'`,
 	}
 	for key, query := range countQueries {
 		var n int64
@@ -101,6 +107,7 @@ func (s *Server) handleSystem(w http.ResponseWriter, r *http.Request, _ *auth.Se
 	if !lastSync.IsZero() {
 		syncAt = lastSync.Unix()
 	}
+	mailStatus, _ := s.Mail.Status(ctx)
 
 	httpx.WriteJSON(w, http.StatusOK, map[string]any{
 		"service": map[string]any{
@@ -141,6 +148,14 @@ func (s *Server) handleSystem(w http.ResponseWriter, r *http.Request, _ *auth.Se
 			"writesReady": s.Cfg.TurnstileReady(),
 		},
 		"settings": settings,
+		"mail": map[string]any{
+			"smtpConfigured": mailStatus.SMTPConfigured,
+			"workerEnabled":  mailStatus.WorkerEnabled,
+			"counts":         mailStatus.Counts,
+			"lastSendAt":     mailStatus.LastSendAt,
+			"lastError":      mailStatus.LastError,
+			"jmapConfigured": mailStatus.JMAPConfigured,
+		},
 		"articlesSync": map[string]any{
 			"lastAt":  syncAt,
 			"lastErr": lastSyncErr,

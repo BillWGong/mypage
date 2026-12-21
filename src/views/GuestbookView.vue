@@ -1,9 +1,11 @@
 <script setup>
 import { computed, onMounted, ref, watch, watchEffect } from 'vue'
 import CommentComposer from '../components/CommentComposer.vue'
+import CommentRow from '../components/CommentRow.vue'
+import { identity, loadIdentity } from '../lib/identity'
 import { fetchGuestbook, getPublicConfig, reportComment } from '../lib/insights'
 import { applyHead, guestbookHead } from '../lib/head'
-import { formatCommentTime, formatCount, t } from '../lib/i18n'
+import { formatCount, t } from '../lib/i18n'
 
 const props = defineProps({
   language: { type: String, required: true },
@@ -24,15 +26,13 @@ const loadMoreError = ref(false)
 const reported = ref({})
 const reportBusy = ref({})
 const reportError = ref({})
+const replyTarget = ref(null)
 
 const writesOpen = computed(() => configState.value === 'ready' && Boolean(config.value?.guestbookEnabled))
-
-function anonymous() {
-  return t(props.language, 'comments.anonymous')
-}
+const ownerMode = computed(() => identity.owner)
 
 function nameOf(item) {
-  return item.nickname || anonymous()
+  return item.nickname || t(props.language, 'comments.anonymous')
 }
 
 async function loadConfig() {
@@ -60,6 +60,16 @@ async function loadList() {
   }
 }
 
+async function refreshList() {
+  try {
+    const page = await fetchGuestbook()
+    items.value = page.items || []
+    total.value = Number(page.total) || 0
+    nextCursor.value = page.nextCursor ?? null
+    hasMore.value = Boolean(page.hasMore)
+  } catch {}
+}
+
 async function loadMore() {
   if (loadingMore.value || !nextCursor.value) return
   loadingMore.value = true
@@ -75,6 +85,15 @@ async function loadMore() {
   } finally {
     loadingMore.value = false
   }
+}
+
+function openReply(item) {
+  replyTarget.value = replyTarget.value === item.id ? null : { id: item.id, name: item.nickname || '' }
+}
+
+async function onReplySubmitted() {
+  replyTarget.value = null
+  await refreshList()
 }
 
 async function report(item) {
@@ -99,11 +118,15 @@ function reload() {
   reported.value = {}
   reportBusy.value = {}
   reportError.value = {}
+  replyTarget.value = null
   loadConfig()
   loadList()
 }
 
-onMounted(reload)
+onMounted(() => {
+  loadIdentity()
+  reload()
+})
 watch(() => props.language, reload)
 </script>
 
@@ -130,6 +153,7 @@ watch(() => props.language, reload)
         :language="language"
         kind="guestbook"
         :site-key="config.turnstileSiteKey || ''"
+        @submitted="refreshList"
       />
     </section>
 
@@ -146,26 +170,46 @@ watch(() => props.language, reload)
       <p v-else-if="!items.length" class="form-note">{{ t(language, 'guestbook.empty') }}</p>
       <ol v-else class="comment-list">
         <li v-for="item in items" :key="item.id" class="comment guestbook-item">
-          <div class="comment-meta">
-            <strong class="comment-name">{{ nameOf(item) }}</strong>
-            <time class="comment-time" :datetime="new Date(item.createdAt * 1000).toISOString()">{{ formatCommentTime(item.createdAt, language) }}</time>
-          </div>
-          <div class="comment-body" v-html="item.bodyHtml"></div>
-          <div class="comment-actions">
-            <button v-if="!reported[item.id]" class="text-btn" type="button" :disabled="reportBusy[item.id]" @click="report(item)">{{ t(language, 'comments.report') }}</button>
-            <span v-if="reported[item.id]" class="form-note">{{ t(language, 'comments.reported') }}</span>
-            <span v-if="reportError[item.id]" class="inline-error" role="alert">{{ t(language, 'comments.reportError') }}</span>
-          </div>
+          <CommentRow
+            :item="item"
+            :language="language"
+            :root-id="item.id"
+            depth="root"
+            :can-reply="ownerMode && writesOpen"
+            :can-pin="true"
+            :can-report="!item.owner"
+            :reported="Boolean(reported[item.id])"
+            :report-busy="Boolean(reportBusy[item.id])"
+            :report-error="Boolean(reportError[item.id])"
+            @reply="openReply(item)"
+            @report="report(item)"
+            @changed="refreshList"
+          />
           <ul v-if="item.replies && item.replies.length" class="comment-replies">
             <li v-for="reply in item.replies" :key="reply.id" class="comment comment-reply">
-              <div class="comment-meta">
-                <strong class="comment-name">{{ nameOf(reply) }}</strong>
-                <span v-if="reply.isAdmin" class="badge-author">{{ t(language, 'comments.author') }}</span>
-                <time class="comment-time" :datetime="new Date(reply.createdAt * 1000).toISOString()">{{ formatCommentTime(reply.createdAt, language) }}</time>
-              </div>
-              <div class="comment-body" v-html="reply.bodyHtml"></div>
+              <CommentRow
+                :item="reply"
+                :language="language"
+                :root-id="item.id"
+                depth="reply"
+                :can-report="!reply.owner"
+                :reported="Boolean(reported[reply.id])"
+                :report-busy="Boolean(reportBusy[reply.id])"
+                :report-error="Boolean(reportError[reply.id])"
+                @report="report(reply)"
+                @changed="refreshList"
+              />
             </li>
           </ul>
+          <CommentComposer
+            v-if="ownerMode && replyTarget && replyTarget.id === item.id"
+            :language="language"
+            kind="guestbook"
+            :parent-id="item.id"
+            :reply-to-name="replyTarget.name"
+            @cancel="replyTarget = null"
+            @submitted="onReplySubmitted"
+          />
         </li>
       </ol>
       <div v-if="hasMore" class="load-more">

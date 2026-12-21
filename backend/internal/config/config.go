@@ -24,6 +24,42 @@ type Config struct {
 	BackupKeep       int
 	Version          string
 	Commit           string
+
+	// Public endpoints used in emails and links.
+	PublicBaseURL string // e.g. https://api.billw.top
+	SiteURL       string // e.g. https://www.billw.top
+	UnsubSecret   string
+
+	// Visitor identity and owner mode lifetimes.
+	VisitorSessionTTL time.Duration
+	VerifyTokenTTL    time.Duration
+	OwnerSessionTTL   time.Duration
+	OwnerGrantTTL     time.Duration
+
+	// Outbound mail submission (local MTA injection or authenticated relay).
+	SMTPAddr          string
+	SMTPUsername      string
+	SMTPPassword      string
+	SMTPTLS           string // none | starttls | tls
+	SMTPTLSServer     string
+	SMTPTLSInsecure   bool
+	MailWorker        bool
+	SMTPSenderName    string
+	SMTPSenderAddress string
+
+	// Global and per-recipient sending limits.
+	MailHourlyLimit        int
+	MailDailyLimit         int
+	MailRecipientHourlyMax int
+	MailRecipientDailyMax  int
+
+	// JMAP endpoint of the self-hosted mail server for the BillW Mail module.
+	JMAPURL            string
+	JMAPUser           string
+	JMAPPassword       string
+	JMAPNotifyUser     string
+	JMAPNotifyPassword string
+	MailDomain         string
 }
 
 // Turnstile test keys documented by Cloudflare. They must never enable public
@@ -100,6 +136,76 @@ func Load() (*Config, error) {
 		return nil, err
 	}
 	cfg.BackupKeep = keep
+
+	cfg.PublicBaseURL = strings.TrimRight(envOr("INSIGHTS_PUBLIC_BASE_URL", "https://api.billw.top"), "/")
+	cfg.SiteURL = strings.TrimRight(envOr("INSIGHTS_SITE_URL", "https://www.billw.top"), "/")
+	cfg.UnsubSecret = envOr("INSIGHTS_UNSUB_SECRET", "")
+
+	visitorTTLHours, err := envInt("INSIGHTS_VISITOR_SESSION_TTL_HOURS", 4320)
+	if err != nil {
+		return nil, err
+	}
+	verifyTTLMinutes, err := envInt("INSIGHTS_VERIFY_TOKEN_TTL_MINUTES", 30)
+	if err != nil {
+		return nil, err
+	}
+	ownerTTLHours, err := envInt("INSIGHTS_OWNER_SESSION_TTL_HOURS", 12)
+	if err != nil {
+		return nil, err
+	}
+	grantTTLMinutes, err := envInt("INSIGHTS_OWNER_GRANT_TTL_MINUTES", 5)
+	if err != nil {
+		return nil, err
+	}
+	cfg.VisitorSessionTTL = time.Duration(visitorTTLHours) * time.Hour
+	cfg.VerifyTokenTTL = time.Duration(verifyTTLMinutes) * time.Minute
+	cfg.OwnerSessionTTL = time.Duration(ownerTTLHours) * time.Hour
+	cfg.OwnerGrantTTL = time.Duration(grantTTLMinutes) * time.Minute
+
+	if rawAddr, ok := os.LookupEnv("INSIGHTS_SMTP_ADDR"); ok {
+		cfg.SMTPAddr = strings.TrimSpace(rawAddr)
+	} else {
+		cfg.SMTPAddr = "127.0.0.1:10025"
+	}
+	cfg.SMTPUsername = envOr("INSIGHTS_SMTP_USERNAME", "")
+	cfg.SMTPPassword = envOr("INSIGHTS_SMTP_PASSWORD", "")
+	cfg.SMTPTLS = strings.ToLower(envOr("INSIGHTS_SMTP_TLS", "none"))
+	cfg.SMTPTLSServer = envOr("INSIGHTS_SMTP_TLS_SERVER_NAME", "")
+	cfg.SMTPTLSInsecure = envOr("INSIGHTS_SMTP_TLS_INSECURE", "") == "1"
+	cfg.MailWorker = envOr("INSIGHTS_MAIL_WORKER", "1") == "1"
+	cfg.SMTPSenderName = envOr("INSIGHTS_MAIL_FROM_NAME", "BillW Gong")
+	cfg.SMTPSenderAddress = envOr("INSIGHTS_MAIL_FROM_ADDRESS", "notifications@billw.top")
+	hourly, err := envInt("INSIGHTS_MAIL_HOURLY_LIMIT", 40)
+	if err != nil {
+		return nil, err
+	}
+	daily, err := envInt("INSIGHTS_MAIL_DAILY_LIMIT", 200)
+	if err != nil {
+		return nil, err
+	}
+	recipHourly, err := envInt("INSIGHTS_MAIL_RECIPIENT_HOURLY_LIMIT", 5)
+	if err != nil {
+		return nil, err
+	}
+	recipDaily, err := envInt("INSIGHTS_MAIL_RECIPIENT_DAILY_LIMIT", 15)
+	if err != nil {
+		return nil, err
+	}
+	cfg.MailHourlyLimit = hourly
+	cfg.MailDailyLimit = daily
+	cfg.MailRecipientHourlyMax = recipHourly
+	cfg.MailRecipientDailyMax = recipDaily
+
+	cfg.JMAPURL = strings.TrimRight(envOr("INSIGHTS_JMAP_URL", "http://127.0.0.1:8080/jmap"), "/")
+	cfg.JMAPUser = envOr("INSIGHTS_JMAP_USER", "me@billw.top")
+	cfg.JMAPPassword = envOr("INSIGHTS_JMAP_PASSWORD", "")
+	cfg.JMAPNotifyUser = envOr("INSIGHTS_JMAP_NOTIFY_USER", "notifications@billw.top")
+	cfg.JMAPNotifyPassword = envOr("INSIGHTS_JMAP_NOTIFY_PASSWORD", "")
+	cfg.MailDomain = envOr("INSIGHTS_MAIL_DOMAIN", "billw.top")
+
+	if cfg.SMTPTLS != "none" && cfg.SMTPTLS != "starttls" && cfg.SMTPTLS != "tls" {
+		return nil, fmt.Errorf("INSIGHTS_SMTP_TLS must be none, starttls or tls")
+	}
 	if cfg.Env != "production" && cfg.Env != "development" {
 		return nil, fmt.Errorf("INSIGHTS_ENV must be production or development")
 	}
@@ -132,3 +238,39 @@ func (c *Config) TurnstileReady() bool {
 }
 
 func (c *Config) IsProduction() bool { return c.Env == "production" }
+
+func (c *Config) SiteBase() string {
+	if strings.TrimSpace(c.SiteURL) != "" {
+		return strings.TrimRight(c.SiteURL, "/")
+	}
+	return "https://www.billw.top"
+}
+
+func (c *Config) PublicBase() string {
+	if strings.TrimSpace(c.PublicBaseURL) != "" {
+		return strings.TrimRight(c.PublicBaseURL, "/")
+	}
+	return "https://api.billw.top"
+}
+
+// UnsubscribeKey returns the HMAC key used to sign unsubscribe links.
+func (c *Config) UnsubscribeKey() []byte {
+	if c.UnsubSecret != "" {
+		return []byte(c.UnsubSecret)
+	}
+	return []byte(c.VisitorPepper)
+}
+
+func (c *Config) MailFromName() string {
+	if strings.TrimSpace(c.SMTPSenderName) != "" {
+		return c.SMTPSenderName
+	}
+	return "BillW Gong"
+}
+
+func (c *Config) MailFromAddress() string {
+	if strings.TrimSpace(c.SMTPSenderAddress) != "" {
+		return c.SMTPSenderAddress
+	}
+	return "notifications@billw.top"
+}

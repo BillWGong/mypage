@@ -10,6 +10,7 @@ import (
 	"github.com/BillWGong/mypage/backend/internal/analytics"
 	"github.com/BillWGong/mypage/backend/internal/engagement"
 	"github.com/BillWGong/mypage/backend/internal/httpx"
+	"github.com/BillWGong/mypage/backend/internal/identity"
 )
 
 func (s *Server) handleHealth(w http.ResponseWriter, r *http.Request) {
@@ -191,41 +192,62 @@ func parseCursorLimit(r *http.Request) (int64, int) {
 	return cursor, limit
 }
 
+func (s *Server) viewerID(r *http.Request) string {
+	v, err := s.currentVisitor(r)
+	if err != nil || v == nil {
+		return ""
+	}
+	return v.ID
+}
+
 func (s *Server) handleArticleComments(w http.ResponseWriter, r *http.Request) {
 	articleID, ok := s.articleID(w, r)
 	if !ok {
 		return
 	}
 	cursor, limit := parseCursorLimit(r)
-	page, err := s.Engagement.ListArticleComments(r.Context(), articleID, cursor, limit)
+	page, err := s.Engagement.ListArticleComments(r.Context(), articleID, cursor, limit, s.viewerID(r))
 	if err != nil {
 		slog.Error("list comments failed", "error", err.Error())
 		httpx.WriteError(w, httpx.Err(500, "internal_error", "Could not load comments."))
 		return
 	}
-	w.Header().Set("Cache-Control", "public, max-age=15")
+	w.Header().Set("Cache-Control", "private, no-store")
+	w.Header().Add("Vary", "Cookie")
 	httpx.WriteJSON(w, http.StatusOK, page)
 }
 
 func (s *Server) handleGuestbook(w http.ResponseWriter, r *http.Request) {
 	cursor, limit := parseCursorLimit(r)
-	page, err := s.Engagement.ListGuestbook(r.Context(), cursor, limit)
+	page, err := s.Engagement.ListGuestbook(r.Context(), cursor, limit, s.viewerID(r))
 	if err != nil {
 		slog.Error("list guestbook failed", "error", err.Error())
 		httpx.WriteError(w, httpx.Err(500, "internal_error", "Could not load guestbook."))
 		return
 	}
-	w.Header().Set("Cache-Control", "public, max-age=15")
+	w.Header().Set("Cache-Control", "private, no-store")
+	w.Header().Add("Vary", "Cookie")
 	httpx.WriteJSON(w, http.StatusOK, page)
 }
 
+type commentNotifyRequest struct {
+	Replies    bool `json:"replies"`
+	Likes      bool `json:"likes"`
+	Moderation bool `json:"moderation"`
+	Account    bool `json:"account"`
+	AllPaused  bool `json:"allPaused"`
+}
+
 type commentRequest struct {
-	ClientToken    string `json:"clientToken"`
-	Nickname       string `json:"nickname"`
-	Body           string `json:"body"`
-	Language       string `json:"language"`
-	ParentID       *int64 `json:"parentId"`
-	TurnstileToken string `json:"turnstileToken"`
+	ClientToken    string                `json:"clientToken"`
+	Nickname       string                `json:"nickname"`
+	Body           string                `json:"body"`
+	Language       string                `json:"language"`
+	ParentID       *int64                `json:"parentId"`
+	TurnstileToken string                `json:"turnstileToken"`
+	Email          string                `json:"email"`
+	DisplayName    string                `json:"displayName"`
+	Notify         *commentNotifyRequest `json:"notify"`
 }
 
 func (s *Server) createComment(w http.ResponseWriter, r *http.Request, scope, articleID string) {
@@ -242,7 +264,15 @@ func (s *Server) createComment(w http.ResponseWriter, r *http.Request, scope, ar
 		httpx.WriteError(w, apiErr)
 		return
 	}
-	id, status, apiErr := s.Engagement.CreateComment(r.Context(), engagement.CreateInput{
+	var viewer *identity.Visitor
+	if v, err := s.currentVisitor(r); err == nil && v != nil {
+		viewer = v
+	}
+	prefs := identity.Prefs{}
+	if in.Notify != nil {
+		prefs = identity.Prefs{Replies: in.Notify.Replies, Likes: in.Notify.Likes, Moderation: in.Notify.Moderation, Account: in.Notify.Account}
+	}
+	result, apiErr := s.Engagement.CreateComment(r.Context(), engagement.CreateInput{
 		Scope:          scope,
 		ArticleID:      articleID,
 		Language:       in.Language,
@@ -253,12 +283,16 @@ func (s *Server) createComment(w http.ResponseWriter, r *http.Request, scope, ar
 		ParentID:       in.ParentID,
 		TurnstileToken: in.TurnstileToken,
 		RemoteIP:       httpx.ClientIP(r),
+		Email:          in.Email,
+		DisplayName:    in.DisplayName,
+		Prefs:          prefs,
+		Viewer:         viewer,
 	})
 	if apiErr != nil {
 		httpx.WriteError(w, apiErr)
 		return
 	}
-	httpx.WriteJSON(w, http.StatusCreated, map[string]any{"id": id, "status": status})
+	httpx.WriteJSON(w, http.StatusCreated, result)
 }
 
 func (s *Server) handleCreateArticleComment(w http.ResponseWriter, r *http.Request) {

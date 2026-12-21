@@ -119,6 +119,53 @@ export function privacyHead(language = 'en') {
   }, language)
 }
 
+export function verifyHead(language = 'en') {
+  const zh = language === 'zh'
+  return {
+    htmlLang: zh ? 'zh-CN' : 'en',
+    title: zh ? `邮箱验证 — ${AUTHOR}` : `Email verification — ${AUTHOR}`,
+    description: zh ? '确认一次性邮箱验证链接，完成 billw.top 访客身份验证。' : 'Confirm your one-time email verification link for billw.top.',
+    canonical: `${SITE}${zh ? '/verify/zh' : '/verify'}`,
+    robots: 'noindex, nofollow',
+    type: 'website',
+    alternates: [],
+    og: {},
+    twitter: {},
+    jsonLd: null,
+  }
+}
+
+export function accountHead(language = 'en') {
+  const zh = language === 'zh'
+  return {
+    htmlLang: zh ? 'zh-CN' : 'en',
+    title: zh ? `账户 — ${AUTHOR}` : `Account — ${AUTHOR}`,
+    description: zh ? '管理你的 billw.top 访客身份、通知偏好、Gravatar 与个人数据。' : 'Manage your billw.top visitor identity, notification preferences, Gravatar and personal data.',
+    canonical: `${SITE}${zh ? '/account/zh' : '/account'}`,
+    robots: 'noindex, nofollow',
+    type: 'website',
+    alternates: [],
+    og: {},
+    twitter: {},
+    jsonLd: null,
+  }
+}
+
+export function ownerHead() {
+  return {
+    htmlLang: 'en',
+    title: `Owner mode — ${AUTHOR}`,
+    description: 'Activate owner mode for billw.top.',
+    canonical: `${SITE}/owner`,
+    robots: 'noindex, nofollow',
+    type: 'website',
+    alternates: [],
+    og: {},
+    twitter: {},
+    jsonLd: null,
+  }
+}
+
 function setMeta(attribute, key, value) {
   const selector = `meta[${attribute}="${key}"]`
   let element = document.head.querySelector(selector)
@@ -169,6 +216,7 @@ export function applyHead(head) {
   document.title = head.title
   setMeta('name', 'description', head.description)
   setMeta('name', 'author', AUTHOR)
+  setMeta('name', 'robots', head.robots)
   setCanonical(head.canonical)
 
   const og = head.og ?? {}

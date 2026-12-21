@@ -86,11 +86,28 @@ func newTestEnvCustom(t *testing.T, mutate func(*config.Config)) *testEnv {
 	srv.likeIP = httpx.NewLimiter(1000, 10000)
 	srv.commentIP = httpx.NewLimiter(1000, 10000)
 	srv.reportIP = httpx.NewLimiter(1000, 10000)
+	srv.commentLikeIP = httpx.NewLimiter(1000, 10000)
+	srv.commentLikeVisitor = httpx.NewLimiter(1000, 10000)
+	srv.verifyIP = httpx.NewLimiter(1000, 10000)
+	srv.verifyEmail = httpx.NewLimiter(1000, 10000)
+	srv.identityIP = httpx.NewLimiter(1000, 10000)
+	srv.ownerIP = httpx.NewLimiter(1000, 10000)
+	srv.ownerWriteIP = httpx.NewLimiter(1000, 10000)
+	srv.unsubIP = httpx.NewLimiter(1000, 10000)
+	srv.adminMailIP = httpx.NewLimiter(1000, 10000)
+	// Never hit the real Gravatar service from tests.
+	srv.Avatars.Client = &http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
+		return &http.Response{StatusCode: http.StatusNotFound, Header: http.Header{}, Body: io.NopCloser(strings.NewReader(""))}, nil
+	})}
 	ts := httptest.NewServer(srv.Handler())
 	t.Cleanup(ts.Close)
 	jar, _ := cookiejar.New(nil)
 	return &testEnv{t: t, srv: srv, cfg: cfg, store: store, ts: ts, client: &http.Client{Jar: jar}}
 }
+
+type roundTripFunc func(*http.Request) (*http.Response, error)
+
+func (f roundTripFunc) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
 
 func (e *testEnv) do(method, path string, body any, headers map[string]string) (int, http.Header, []byte) {
 	e.t.Helper()
@@ -168,6 +185,43 @@ func decodeMap(t *testing.T, data []byte) map[string]any {
 		t.Fatalf("decode json: %v (%s)", err, data)
 	}
 	return out
+}
+
+// logoutVisitor clears the visitor session cookie on the shared test client.
+func (e *testEnv) logoutVisitor() {
+	e.t.Helper()
+	status, _, data := e.do(http.MethodPost, "/v1/visitor/logout", nil, map[string]string{"Origin": testOrigin})
+	if status != http.StatusOK {
+		e.t.Fatalf("visitor logout: %d %s", status, data)
+	}
+}
+
+// verifyLatestEmailToken reads the verification URL from the queued email job
+// and completes the verification flow, storing the session cookie on e.client.
+func (e *testEnv) verifyLatestEmailToken(email string) map[string]any {
+	e.t.Helper()
+	var varsJSON string
+	err := e.store.R.QueryRow(`SELECT vars_json FROM email_jobs WHERE kind = 'verify_email' AND recipient_email = ? ORDER BY id DESC LIMIT 1`, email).Scan(&varsJSON)
+	if err != nil {
+		e.t.Fatalf("verification email job for %s: %v", email, err)
+	}
+	var vars map[string]string
+	if err := json.Unmarshal([]byte(varsJSON), &vars); err != nil {
+		e.t.Fatalf("verification vars: %v", err)
+	}
+	verifyURL := vars["verify_url"]
+	idx := strings.Index(verifyURL, "token=")
+	if idx < 0 {
+		e.t.Fatalf("verify url missing token: %s", verifyURL)
+	}
+	token := verifyURL[idx+len("token="):]
+	status, _, data := e.do(http.MethodPost, "/v1/visitors/verify", map[string]string{"token": token}, map[string]string{
+		"Origin": testOrigin,
+	})
+	if status != http.StatusOK {
+		e.t.Fatalf("verify token: %d %s", status, data)
+	}
+	return decodeMap(e.t, data)
 }
 
 // postView sends a page view with a valid UUID event id.
@@ -406,19 +460,34 @@ func TestCommentsModerationRepliesReports(t *testing.T) {
 	if status != http.StatusBadRequest || !strings.Contains(string(data), "verification_failed") {
 		t.Fatalf("missing turnstile: %d %s", status, data)
 	}
-	// Valid comment with XSS payload goes to pending.
+	// Valid comment with XSS payload goes to pending and requires email verification.
 	token := "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
 	status, data = e.publicPost(base, testVisitor, map[string]any{
-		"clientToken": token, "nickname": "Alice", "language": "en",
+		"clientToken": token, "displayName": "Alice", "email": "alice@example.com", "language": "en",
 		"body":           "**Hello** <script>alert(1)</script> [x](javascript:alert(1))",
 		"turnstileToken": "test-token",
 	}, nil)
 	if status != http.StatusCreated {
 		t.Fatalf("create comment: %d %s", status, data)
 	}
-	rootID := int64(decodeMap(t, data)["id"].(float64))
-	if decodeMap(t, data)["status"] != "pending" {
+	created := decodeMap(t, data)
+	rootID := int64(created["id"].(float64))
+	if created["status"] != "pending" {
 		t.Fatalf("new comment should be pending: %s", data)
+	}
+	if created["verificationRequired"] != true {
+		t.Fatalf("new comment should require email verification: %s", data)
+	}
+	// Unverified comments cannot be approved by the admin.
+	e.login()
+	status, data = e.adminRequest(http.MethodPost, "/api/comments/"+itoa(rootID)+"/approve", nil)
+	if status != http.StatusConflict || !strings.Contains(string(data), "email_unverified") {
+		t.Fatalf("approve before verification: %d %s", status, data)
+	}
+	verifyResult := e.verifyLatestEmailToken("alice@example.com")
+	visitor := verifyResult["visitor"].(map[string]any)
+	if visitor["emailVerified"] != true || visitor["displayName"] != "Alice" {
+		t.Fatalf("verified visitor profile unexpected: %s", data)
 	}
 	// Idempotent retry returns the same id even within the min-gap window.
 	status, data = e.publicPost(base, testVisitor, map[string]any{
@@ -443,8 +512,7 @@ func TestCommentsModerationRepliesReports(t *testing.T) {
 		t.Fatalf("pending comment leaked publicly: %d %s", status, data)
 	}
 
-	// Admin login and moderation.
-	e.login()
+	// Admin moderation (already signed in above).
 	status, data = e.adminRequest(http.MethodPost, "/api/comments/1/approve", nil)
 	if status != http.StatusOK {
 		t.Fatalf("approve: %d %s", status, data)
@@ -461,28 +529,32 @@ func TestCommentsModerationRepliesReports(t *testing.T) {
 		t.Fatalf("sanitized html unexpected: %s", html)
 	}
 
-	// Reply by visitor 2.
+	// Reply by visitor 2 (fresh browser → email verification required).
+	e.logoutVisitor()
 	status, data = e.publicPost(base, testVisitor2, map[string]any{
-		"clientToken": "dddddddd-dddd-4ddd-8ddd-dddddddddddd", "nickname": "Bob", "language": "en",
+		"clientToken": "dddddddd-dddd-4ddd-8ddd-dddddddddddd", "displayName": "Bob", "email": "bob@example.com", "language": "en",
 		"body": "Reply one", "parentId": rootID, "turnstileToken": "test-token",
 	}, nil)
 	if status != http.StatusCreated {
 		t.Fatalf("reply: %d %s", status, data)
 	}
 	replyID := int64(decodeMap(t, data)["id"].(float64))
+	e.verifyLatestEmailToken("bob@example.com")
 	status, data = e.adminRequest(http.MethodPost, "/api/comments/"+itoa(replyID)+"/approve", nil)
 	if status != http.StatusOK {
 		t.Fatalf("approve reply: %d %s", status, data)
 	}
 	// Reply to the reply by visitor 3 gets flattened under the root.
+	e.logoutVisitor()
 	status, data = e.publicPost(base, testVisitor3, map[string]any{
-		"clientToken": "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee", "nickname": "Carol", "language": "en",
+		"clientToken": "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee", "displayName": "Carol", "email": "carol@example.com", "language": "en",
 		"body": "Reply to reply", "parentId": replyID, "turnstileToken": "test-token",
 	}, nil)
 	if status != http.StatusCreated {
 		t.Fatalf("nested reply: %d %s", status, data)
 	}
 	nestedID := int64(decodeMap(t, data)["id"].(float64))
+	e.verifyLatestEmailToken("carol@example.com")
 	status, _ = e.adminRequest(http.MethodPost, "/api/comments/"+itoa(nestedID)+"/approve", nil)
 	if status != http.StatusOK {
 		t.Fatalf("approve nested: %d", status)
@@ -504,8 +576,8 @@ func TestCommentsModerationRepliesReports(t *testing.T) {
 		reply := raw.(map[string]any)
 		if reply["isAdmin"] == true {
 			adminSeen = true
-			if reply["nickname"] != "BillW" {
-				t.Fatalf("admin nickname = %v", reply["nickname"])
+			if reply["nickname"] != "BillW Gong" || reply["owner"] != true || reply["verified"] != true {
+				t.Fatalf("owner reply profile = %v", reply)
 			}
 		}
 		if reply["id"].(float64) == float64(nestedID) {
@@ -565,13 +637,14 @@ func TestGuestbookFlow(t *testing.T) {
 		t.Fatalf("guestbook reply should be rejected, got %d", status)
 	}
 	status, data := e.publicPost("/v1/guestbook", testVisitor, map[string]any{
-		"clientToken": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", "nickname": "Alice", "language": "zh",
+		"clientToken": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", "displayName": "Alice", "email": "alice@example.com", "language": "zh",
 		"body": "你好，**世界**", "turnstileToken": "test-token",
 	}, nil)
 	if status != http.StatusCreated {
 		t.Fatalf("create guestbook: %d %s", status, data)
 	}
 	id := int64(decodeMap(t, data)["id"].(float64))
+	e.verifyLatestEmailToken("alice@example.com")
 	// Pending is hidden.
 	_, _, data = e.do(http.MethodGet, "/v1/guestbook", nil, nil)
 	if decodeMap(t, data)["total"].(float64) != 0 {
