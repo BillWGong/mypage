@@ -3,6 +3,7 @@ package server
 import (
 	"bytes"
 	"encoding/csv"
+	"errors"
 	"fmt"
 	"log/slog"
 	"math"
@@ -845,27 +846,76 @@ func (s *Server) handleResolveReport(w http.ResponseWriter, r *http.Request, ses
 }
 
 func (s *Server) handleUpdateSettings(w http.ResponseWriter, r *http.Request, sess *auth.Session) {
-	var in struct {
-		CommentsEnabled  *bool `json:"commentsEnabled"`
-		GuestbookEnabled *bool `json:"guestbookEnabled"`
-	}
-	if apiErr := httpx.DecodeJSON(w, r, &in, 1024); apiErr != nil {
+	var in engagement.SettingsPatch
+	if apiErr := httpx.DecodeJSON(w, r, &in, 4096); apiErr != nil {
 		httpx.WriteError(w, apiErr)
 		return
 	}
-	if in.CommentsEnabled == nil && in.GuestbookEnabled == nil {
+	if in.CommentsEnabled == nil && in.GuestbookEnabled == nil && in.RequireModeration == nil &&
+		in.OwnerDisplayName == nil && in.OwnerAvatarURL == nil && in.EmailFromName == nil && in.EmailFromAddress == nil {
 		httpx.WriteError(w, httpx.BadRequest("No settings provided."))
 		return
 	}
-	if err := s.Engagement.SetSettings(r.Context(), sess.User.Username, in.CommentsEnabled, in.GuestbookEnabled); err != nil {
+	settings, err := s.Engagement.UpdateSettings(r.Context(), sess.User.Username, in)
+	if err != nil {
+		var apiErr *httpx.APIError
+		if errors.As(err, &apiErr) {
+			httpx.WriteError(w, apiErr)
+			return
+		}
 		slog.Error("update settings failed", "error", err.Error())
 		httpx.WriteError(w, httpx.Err(500, "internal_error", "Could not update settings."))
 		return
 	}
-	settings, err := s.Engagement.Settings(r.Context())
-	if err != nil {
-		httpx.WriteError(w, httpx.Err(500, "internal_error", "Could not load settings."))
+	httpx.WriteJSON(w, http.StatusOK, settings)
+}
+
+func (s *Server) handleAdminPin(w http.ResponseWriter, r *http.Request, sess *auth.Session) {
+	id, ok := parseIDParam(w, r)
+	if !ok {
 		return
 	}
-	httpx.WriteJSON(w, http.StatusOK, settings)
+	var in struct {
+		Pinned bool `json:"pinned"`
+	}
+	if apiErr := httpx.DecodeJSON(w, r, &in, 512); apiErr != nil {
+		httpx.WriteError(w, apiErr)
+		return
+	}
+	if apiErr := s.Engagement.SetPinned(r.Context(), id, in.Pinned, sess.User.Username); apiErr != nil {
+		httpx.WriteError(w, apiErr)
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{"ok": true, "pinned": in.Pinned})
+}
+
+func (s *Server) handleAdminEditComment(w http.ResponseWriter, r *http.Request, sess *auth.Session) {
+	id, ok := parseIDParam(w, r)
+	if !ok {
+		return
+	}
+	var in struct {
+		Body string `json:"body"`
+	}
+	if apiErr := httpx.DecodeJSON(w, r, &in, 8192); apiErr != nil {
+		httpx.WriteError(w, apiErr)
+		return
+	}
+	if apiErr := s.Engagement.EditComment(r.Context(), id, in.Body, sess.User.Username); apiErr != nil {
+		httpx.WriteError(w, apiErr)
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{"ok": true})
+}
+
+func (s *Server) handleAdminCommentLikes(w http.ResponseWriter, r *http.Request, _ *auth.Session) {
+	limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
+	rows, apiErr := s.Engagement.CommentLikesAdmin(r.Context(), limit)
+	if apiErr != nil {
+		httpx.WriteError(w, apiErr)
+		return
+	}
+	var total int64
+	_ = s.Store.R.QueryRowContext(r.Context(), `SELECT COUNT(*) FROM comment_likes`).Scan(&total)
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{"items": rows, "total": total})
 }

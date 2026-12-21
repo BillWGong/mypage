@@ -1,4 +1,5 @@
 import { computed, ref } from 'vue'
+import { extraMessages } from './i18n-extra'
 
 const messages = {
   zh: {
@@ -428,6 +429,9 @@ const messages = {
     'theme': 'Theme',
   },
 }
+
+Object.assign(messages.zh, extraMessages.zh)
+Object.assign(messages.en, extraMessages.en)
 
 export const locale = ref('zh')
 

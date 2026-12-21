@@ -21,7 +21,7 @@ function updateCsrf(token) {
   auth.csrf = csrfToken
 }
 
-export async function api(path, { method = 'GET', body, timeout = 10000 } = {}) {
+export async function api(path, { method = 'GET', body, timeout = 15000 } = {}) {
   const headers = { Accept: 'application/json' }
   if (body !== undefined) headers['Content-Type'] = 'application/json'
   if (method !== 'GET' && csrfToken) headers['X-CSRF-Token'] = csrfToken
@@ -63,6 +63,33 @@ export async function api(path, { method = 'GET', body, timeout = 10000 } = {}) 
   return response
 }
 
+// apiUpload sends multipart form data with the CSRF header (for attachments).
+export async function apiUpload(path, formData, timeout = 60000) {
+  const headers = { Accept: 'application/json' }
+  if (csrfToken) headers['X-CSRF-Token'] = csrfToken
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), timeout)
+  let response
+  try {
+    response = await fetch(path, { method: 'POST', headers, credentials: 'same-origin', body: formData, signal: controller.signal })
+  } catch (error) {
+    clearTimeout(timer)
+    throw new ApiError(0, error?.name === 'AbortError' ? 'timeout' : 'network_error', 'Upload failed')
+  }
+  clearTimeout(timer)
+  if (response.status === 401) {
+    auth.user = null
+    updateCsrf('')
+    unauthorizedHandler?.()
+  }
+  let payload = null
+  try {
+    payload = await response.json()
+  } catch {}
+  if (!response.ok) throw new ApiError(response.status, payload?.error?.code || 'upload_failed', payload?.error?.message || 'Upload failed')
+  return payload
+}
+
 export async function login(username, password) {
   const data = await api('/api/auth/login', { method: 'POST', body: { username, password } })
   auth.user = data.user
@@ -94,6 +121,10 @@ export async function logout() {
   updateCsrf('')
 }
 
+export function fileUrl(path) {
+  return path
+}
+
 export async function downloadFile(path, fallbackName) {
   const headers = { Accept: '*/*' }
   if (csrfToken) headers['X-CSRF-Token'] = csrfToken
@@ -112,4 +143,18 @@ export async function downloadFile(path, fallbackName) {
   link.click()
   link.remove()
   URL.revokeObjectURL(url)
+}
+
+// fileToBase64 converts a File to base64 (without the data URL prefix).
+export function fileToBase64(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => {
+      const result = String(reader.result || '')
+      const idx = result.indexOf(',')
+      resolve(idx >= 0 ? result.slice(idx + 1) : result)
+    }
+    reader.onerror = () => reject(reader.error || new Error('read_failed'))
+    reader.readAsDataURL(file)
+  })
 }

@@ -73,7 +73,7 @@ export async function apiFetch(path, { method = 'GET', body, headers = {}, timeo
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), timeout)
   const requestHeaders = { Accept: 'application/json', ...headers }
-  const init = { method, headers: requestHeaders, signal: controller.signal, keepalive }
+  const init = { method, headers: requestHeaders, signal: controller.signal, keepalive, credentials: 'include' }
   if (body !== undefined) {
     requestHeaders['Content-Type'] = 'application/json'
     init.body = JSON.stringify(body)
@@ -179,6 +179,94 @@ export async function reportComment(commentId, reason = 'other') {
     headers: visitorHeaders(),
     body: { commentId, reason },
   })
+}
+
+// ---- Visitor identity ------------------------------------------------------
+
+export function resolveApiUrl(path) {
+  if (!path) return ''
+  if (/^(https?:)?\/\//.test(path) || path.startsWith('data:')) return path
+  return apiBase() + path
+}
+
+export async function fetchVisitorMe() {
+  return apiFetch('/v1/visitor/me', { timeout: 6000 })
+}
+
+export async function updateVisitorProfile(patch) {
+  return apiFetch('/v1/visitor/me', { method: 'PATCH', body: patch, timeout: 8000 })
+}
+
+export async function logoutVisitor() {
+  return apiFetch('/v1/visitor/logout', { method: 'POST', body: {}, timeout: 6000 })
+}
+
+export async function requestVerification(email, { displayName = '', locale = 'en', notify } = {}) {
+  const body = { email, displayName, locale }
+  if (notify) body.notify = notify
+  return apiFetch('/v1/visitors/request-verification', { method: 'POST', body, timeout: 8000 })
+}
+
+export async function fetchVerifyPreview(token) {
+  return apiFetch(`/v1/visitors/verify-preview?token=${encodeURIComponent(token)}`, { timeout: 8000 })
+}
+
+export async function confirmVerify(token) {
+  return apiFetch('/v1/visitors/verify', { method: 'POST', body: { token }, timeout: 8000 })
+}
+
+export async function deleteVisitorAccount() {
+  return apiFetch('/v1/visitor/me', { method: 'DELETE', timeout: 8000 })
+}
+
+export async function exportVisitorData() {
+  const response = await fetch(apiBase() + '/v1/visitor/export', {
+    credentials: 'include',
+    headers: { Accept: 'application/json' },
+  })
+  if (!response.ok) throw new InsightsError(response.status, 'export_failed', '')
+  return response.json()
+}
+
+// ---- Comment likes ---------------------------------------------------------
+
+export async function setCommentLike(commentId, action) {
+  return apiFetch(`/v1/comments/${encodeURIComponent(commentId)}/like`, {
+    method: 'POST',
+    headers: visitorHeaders(),
+    body: { action },
+    timeout: 8000,
+  })
+}
+
+// ---- Site owner mode -------------------------------------------------------
+
+export async function fetchOwnerSession() {
+  return apiFetch('/v1/owner/session', { timeout: 6000 })
+}
+
+export async function exchangeOwnerCode(code) {
+  return apiFetch('/v1/owner/exchange', { method: 'POST', body: { code }, timeout: 8000 })
+}
+
+export async function logoutOwner() {
+  return apiFetch('/v1/owner/logout', { method: 'POST', body: {}, timeout: 6000 })
+}
+
+export async function postOwnerComment(payload) {
+  return apiFetch('/v1/owner/comments', { method: 'POST', body: payload, timeout: 10000 })
+}
+
+export async function editOwnerComment(commentId, body) {
+  return apiFetch(`/v1/owner/comments/${encodeURIComponent(commentId)}`, { method: 'PATCH', body: { body }, timeout: 8000 })
+}
+
+export async function deleteOwnerComment(commentId) {
+  return apiFetch(`/v1/owner/comments/${encodeURIComponent(commentId)}`, { method: 'DELETE', timeout: 8000 })
+}
+
+export async function pinOwnerComment(commentId, pinned) {
+  return apiFetch(`/v1/owner/comments/${encodeURIComponent(commentId)}/pin`, { method: 'POST', body: { pinned }, timeout: 8000 })
 }
 
 // ---- Page view tracker -----------------------------------------------------

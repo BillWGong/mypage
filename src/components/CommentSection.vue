@@ -1,6 +1,8 @@
 <script setup>
 import { computed, onMounted, ref, watch } from 'vue'
 import CommentComposer from './CommentComposer.vue'
+import CommentRow from './CommentRow.vue'
+import { loadIdentity } from '../lib/identity'
 import { fetchComments, getPublicConfig, reportComment } from '../lib/insights'
 import { formatCommentTime, formatCount, t } from '../lib/i18n'
 
@@ -25,12 +27,8 @@ const reportError = ref({})
 
 const commentsOpen = computed(() => configState.value === 'ready' && Boolean(config.value?.commentsEnabled))
 
-function anonymous() {
-  return t(props.language, 'comments.anonymous')
-}
-
 function nameOf(item) {
-  return item.nickname || anonymous()
+  return item.nickname || t(props.language, 'comments.anonymous')
 }
 
 async function loadConfig() {
@@ -58,6 +56,16 @@ async function loadList() {
   }
 }
 
+async function refreshList() {
+  try {
+    const page = await fetchComments(props.articleId)
+    items.value = page.items || []
+    total.value = Number(page.total) || 0
+    nextCursor.value = page.nextCursor ?? null
+    hasMore.value = Boolean(page.hasMore)
+  } catch {}
+}
+
 async function loadMore() {
   if (loadingMore.value || !nextCursor.value) return
   loadingMore.value = true
@@ -79,12 +87,17 @@ function openReply(root, target) {
   replyTarget.value = { rootId: root.id, id: target.id, name: target.nickname || '' }
 }
 
-function openReplyOnReply(root, reply) {
-  openReply(root, reply)
-}
-
 function closeReply() {
   replyTarget.value = null
+}
+
+async function onReplySubmitted() {
+  replyTarget.value = null
+  await refreshList()
+}
+
+async function onRootSubmitted() {
+  await loadList()
 }
 
 async function report(item) {
@@ -118,7 +131,10 @@ function reload() {
   loadList()
 }
 
-onMounted(reload)
+onMounted(() => {
+  loadIdentity()
+  reload()
+})
 watch(() => props.articleId, reload)
 </script>
 
@@ -137,48 +153,38 @@ watch(() => props.articleId, reload)
     <p v-else-if="!items.length" class="form-note">{{ t(language, 'comments.empty') }}</p>
     <ol v-else class="comment-list">
       <li v-for="item in items" :key="item.id" class="comment">
-        <div class="comment-meta">
-          <strong class="comment-name">{{ nameOf(item) }}</strong>
-          <span v-if="item.isAdmin" class="badge-author">{{ t(language, 'comments.author') }}</span>
-          <time class="comment-time" :datetime="new Date(item.createdAt * 1000).toISOString()">{{ formatCommentTime(item.createdAt, language) }}</time>
-        </div>
-        <div class="comment-body" v-html="item.bodyHtml"></div>
-        <div class="comment-actions">
-          <button v-if="commentsOpen && !item.isAdmin" class="text-btn" type="button" @click="openReply(item, item)">{{ t(language, 'comments.reply') }}</button>
-          <button
-            v-if="!item.isAdmin && !reported[item.id]"
-            class="text-btn"
-            type="button"
-            :disabled="reportBusy[item.id]"
-            @click="report(item)"
-          >{{ t(language, 'comments.report') }}</button>
-          <span v-if="reported[item.id]" class="form-note">{{ t(language, 'comments.reported') }}</span>
-          <span v-if="reportError[item.id]" class="inline-error" role="alert">{{ t(language, 'comments.reportError') }}</span>
-        </div>
+        <CommentRow
+          :item="item"
+          :language="language"
+          :root-id="item.id"
+          depth="root"
+          :can-reply="commentsOpen"
+          :can-pin="true"
+          :can-report="!item.owner"
+          :reported="Boolean(reported[item.id])"
+          :report-busy="Boolean(reportBusy[item.id])"
+          :report-error="Boolean(reportError[item.id])"
+          @reply="openReply(item, item)"
+          @report="report(item)"
+          @changed="refreshList"
+        />
 
         <ul v-if="item.replies && item.replies.length" class="comment-replies">
           <li v-for="reply in item.replies" :key="reply.id" class="comment comment-reply">
-            <div class="comment-meta">
-              <strong class="comment-name">{{ nameOf(reply) }}</strong>
-              <span v-if="reply.isAdmin" class="badge-author">{{ t(language, 'comments.author') }}</span>
-              <span v-if="reply.replyToId && reply.replyToId !== item.id" class="comment-reply-to">
-                {{ t(language, 'comments.replyingTo', { name: reply.replyToName || anonymous() }) }}
-              </span>
-              <time class="comment-time" :datetime="new Date(reply.createdAt * 1000).toISOString()">{{ formatCommentTime(reply.createdAt, language) }}</time>
-            </div>
-            <div class="comment-body" v-html="reply.bodyHtml"></div>
-            <div class="comment-actions">
-              <button v-if="commentsOpen && !reply.isAdmin" class="text-btn" type="button" @click="openReplyOnReply(item, reply)">{{ t(language, 'comments.reply') }}</button>
-              <button
-                v-if="!reply.isAdmin && !reported[reply.id]"
-                class="text-btn"
-                type="button"
-                :disabled="reportBusy[reply.id]"
-                @click="report(reply)"
-              >{{ t(language, 'comments.report') }}</button>
-              <span v-if="reported[reply.id]" class="form-note">{{ t(language, 'comments.reported') }}</span>
-              <span v-if="reportError[reply.id]" class="inline-error" role="alert">{{ t(language, 'comments.reportError') }}</span>
-            </div>
+            <CommentRow
+              :item="reply"
+              :language="language"
+              :root-id="item.id"
+              depth="reply"
+              :can-reply="commentsOpen"
+              :can-report="!reply.owner"
+              :reported="Boolean(reported[reply.id])"
+              :report-busy="Boolean(reportBusy[reply.id])"
+              :report-error="Boolean(reportError[reply.id])"
+              @reply="openReply(item, reply)"
+              @report="report(reply)"
+              @changed="refreshList"
+            />
           </li>
         </ul>
 
@@ -191,6 +197,7 @@ watch(() => props.articleId, reload)
           :reply-to-name="replyTarget.name"
           :site-key="config?.turnstileSiteKey || ''"
           @cancel="closeReply"
+          @submitted="onReplySubmitted"
         />
       </li>
     </ol>
@@ -215,6 +222,7 @@ watch(() => props.articleId, reload)
         kind="article"
         :article-id="articleId"
         :site-key="config.turnstileSiteKey || ''"
+        @submitted="onRootSubmitted"
       />
     </div>
   </section>

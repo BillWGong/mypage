@@ -2,7 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { AUTHOR, ESSAYS_PATH, FEED_PATH, SITE_URL, loadEssays } from './essays.js'
-import { guestbookHead, homeHead, notFoundHead, privacyHead } from '../src/lib/head.js'
+import { accountHead, guestbookHead, homeHead, notFoundHead, ownerHead, privacyHead, verifyHead } from '../src/lib/head.js'
 
 const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const distDir = path.join(projectRoot, 'dist')
@@ -31,6 +31,7 @@ function renderHead(head) {
   const tags = [`<title>${escapeHtml(head.title)}</title>`]
 
   if (head.description) tags.push(`<meta name="description" content="${escapeHtml(head.description)}" />`)
+  if (head.robots) tags.push(`<meta name="robots" content="${escapeHtml(head.robots)}" />`)
   if (head.canonical) tags.push(`<link rel="canonical" href="${escapeHtml(head.canonical)}" />`)
   if (head.markdown) {
     tags.push(
@@ -122,6 +123,11 @@ const pages = [
   { url: '/guestbook/zh', head: guestbookHead('zh'), modules: ['src/views/GuestbookView.vue'], output: 'guestbook/zh/index.html' },
   { url: '/privacy', head: privacyHead('en'), modules: ['src/views/PrivacyView.vue'], output: 'privacy/index.html' },
   { url: '/privacy/zh', head: privacyHead('zh'), modules: ['src/views/PrivacyView.vue'], output: 'privacy/zh/index.html' },
+  { url: '/verify', head: verifyHead('en'), modules: ['src/views/VerifyView.vue'], output: 'verify/index.html' },
+  { url: '/verify/zh', head: verifyHead('zh'), modules: ['src/views/VerifyView.vue'], output: 'verify/zh/index.html' },
+  { url: '/account', head: accountHead('en'), modules: ['src/views/AccountView.vue'], output: 'account/index.html' },
+  { url: '/account/zh', head: accountHead('zh'), modules: ['src/views/AccountView.vue'], output: 'account/zh/index.html' },
+  { url: '/owner', head: ownerHead(), modules: ['src/views/OwnerView.vue'], output: 'owner/index.html' },
 ]
 
 for (const page of pages) {

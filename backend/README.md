@@ -209,3 +209,72 @@ cd .. && npm run build                   # 站点构建与预渲染
 ```
 
 测试全部使用临时数据库与本地 httptest 服务，不接触生产数据；生产数据库仅由真实访问产生数据。
+
+---
+
+# Visitor Identity、人工认证、站主模式与 BillW Mail（v2 增量升级）
+
+2026-12 增量升级：在保留全部已有统计、点赞、评论、留言、管理员数据的前提下，新增基于邮箱的轻量访客身份、Gravatar 代理、人工认证（Verified）、站主身份与前台站主模式、评论/留言点赞与置顶、持久化邮件队列与品牌邮件模板、退订/偏好管理、BillW Mail（JMAP）模块。数据库迁移为 `internal/db/migrations/0002_identity_mail.sql`（部署脚本切换前自动 `pre-deploy` 备份并校验完整性）。
+
+## 数据模型（v2 新增）
+
+- `visitor_accounts`：稳定访客 ID（`v_` + 24 hex）、规范化邮箱（唯一哈希 `email_hash` + 明文邮箱仅管理员可见）、显示名称、语言、`email_verified_at`、`verified_at/verified_by`（站主人工认证）、`disabled_at/reason`、`admin_note`、Gravatar 开关、通知偏好（回复/点赞/审核/认证状态/全部暂停）。与匿名统计 `visitors` 表完全隔离。
+- `visitor_sessions`（会话哈希）、`visitor_email_tokens`（一次性验证令牌哈希、用途、绑定待验证评论、过期时间）、`visitor_verifications`（认证审计）、`thread_mutes` / `article_mutes`（线程/文章级暂停）。
+- `comments` 新增列：`visitor_id`、`author_role`（`visitor` / `legacy` / `owner`）、`pinned_at`、`edited_at`；旧匿名数据保持 `legacy`，旧管理员回复（`is_admin=1`）升级为 `owner`，昵称展示统一为站主公开名称 `BillW Gong`。部分唯一索引 `idx_comments_pin` 保证每个文章评论区 / 留言板最多一条置顶。
+- `comment_likes`（`PRIMARY KEY(comment_id, visitor_id)` 保证唯一有效点赞）与 `comment_like_events`（异常检测）。
+- `owner_grants` / `owner_sessions`：前台站主模式一次性短时授权码与独立会话（管理员 Cookie 绝不跨子域共享）。
+- `email_jobs`（持久化队列、`dedupe_key` 幂等、重试/退避/取消/发送记录）、`email_suppressions`（退信/投诉/手动屏蔽）、`mail_templates` / `mail_template_versions`、`email_attachments`、`mail_contacts`。
+
+## 身份与安全设计
+
+- 新评论/留言/评论点赞均要求邮箱验证：无验证会话时提交 → 记录待验证评论并排队发送中文/英文一次性验证邮件（链接 30 分钟有效，数据库只存 SHA-256 摘要）→ 在站点 `/verify` 页面确认（GET 预览不消费令牌，POST 消费并设置 HttpOnly 会话 Cookie）→ 内容进入审核，通过后公开。未验证内容永远不公开，管理员也无法批准未验证邮箱的评论。
+- 防冒充：填写他人邮箱不会修改既有账户显示名称/偏好；评论快照使用既有账户名称；验证邮件展示待验证内容预览，由邮箱所有者在知情下确认。所有验证响应统一为通用成功，不暴露邮箱是否注册；验证邮件按邮箱和 IP 双重限流（60 秒间隔、每小时 5 封、每日 12 封，数据库持久化 + 内存突发桶）。
+- 访客流 Cookie：`billw_visitor`，host-only（仅 `api.billw.top`）、`HttpOnly`、`Secure`（生产）、`SameSite=Lax`、180 天；CORS 仅允许站点来源且 `Access-Control-Allow-Credentials: true`。无需密码；注销/换设备可通过邮箱重新验证恢复同一身份。
+- 站主模式：Insights（已登录管理员 + CSRF）调用 `POST /api/owner/grant` 生成 5 分钟一次性授权码 → 新标签打开 `https://www.billw.top/owner?code=...` → 站点 `POST /v1/owner/exchange` 换取 `billw_owner` HttpOnly Cookie（12 小时，host-only 于 API 域）。不共享管理员 Cookie，不将密码或长期 Token 存入 localStorage。授权码单次使用并立即从地址栏移除。站主发帖走 `/v1/owner/*`，服务端校验 owner 会话，绕过 Turnstile 与审核但保留 Markdown 清洗、长度与链接限制。
+- 人工认证：独立于邮箱验证，绑定稳定访客 ID。公开列表动态读取 `verified_at`，因此授予/撤销会立即作用于历史与未来全部内容；操作写入 `visitor_verifications` 与 `audit_log`。
+- 评论点赞：要求已验证访客会话；显式目标状态 `like` / `unlike` 幂等；禁止自赞；接口限流 + 突发异常事件（`comment_like_anomaly`）；取消点赞会取消尚未发送的点赞通知；同一评论与点赞者 6 小时冷却避免轰炸。
+- 头像：`GET /v1/avatars/{visitorId}` 由服务端计算 Gravatar MD5 并向唯一硬编码目标 `https://secure.gravatar.com/avatar/<hash>?s=80&d=404&r=g` 发起请求（禁止重定向、4 秒超时、512 KB 上限、仅接受 JPEG/PNG/WebP）；内存 + 磁盘缓存；无自定义头像/关闭 Gravatar/服务异常/未知 ID 时返回本站设计的中性字母 SVG；响应与 URL 不包含邮箱或哈希。`GET /v1/avatars/owner` 返回站主现有头像资源（内嵌 `avatar-152.jpg` / `avatar-304.jpg`）。
+- 数据权利：`GET /v1/visitor/export` 导出个人数据；`DELETE /v1/visitor/me` 或管理员 `POST /api/visitors/{id}/delete` 删除邮箱/偏好/点赞/会话，已公开评论保留为 `legacy` 匿名历史内容；`PATCH /v1/visitor/me` 修改显示名称、语言、偏好、Gravatar 开关；`POST /v1/visitor/logout` 退出。
+
+## 邮件系统
+
+- 事件：`verify_email`、`submission_received`、`comment_approved`、`verification_granted`、`verification_revoked`、`reply_visitor`、`reply_owner`、`comment_liked`（另有 `manual` / `test`）。事务邮件（验证、提交确认、手动）始终发送；可选通知在入队与发送前都实时检查偏好、线程/文章静音、全局暂停与屏蔽列表，未同意则不排队。
+- 队列与发送：`internal/mailer` 后台 Worker 每 2 秒处理到期任务；事件幂等键；指数退避（1m/5m/30m/2h/8h，最多 5 次）；SMTP 5xx 立即失败；全局每小时/每日与单邮箱每小时/每日发送上限；失败/取消任务保留原因（邮箱地址在错误文本中打码）。邮件服务不可用或未配置时任务保持在队列中，**不会**伪造成功，也不影响网站正文、统计与互动。
+- 退订与偏好：HMAC 签名的不可伪造令牌（`thread` / `article` / `all` / `prefs`），无需登录。`GET /v1/unsubscribe?token=...` 只展示确认页或偏好表单（防止安全扫描器触发不可逆变更）；`POST` 支持表单确认、偏好保存与 RFC 8058 `List-Unsubscribe=One-Click` 一键退订。退订立即取消队列中匹配的可选通知，不删除身份、历史评论或认证状态。
+- 模板中心：`/api/email/templates*` 支持系统/个人模板、中英文、编辑、复制、删除（系统模板只能恢复默认）、版本历史、预览（变量自动转义）、测试发送。模板变量：`recipient_name, site_name, site_url, content_url, article_title, message, commenter_name, verify_url, action_url, action_label, unsubscribe_url, unsubscribe_all_url, prefs_url`。
+- 手动邮件：`POST /api/email/send`（支持 `me@` / `notifications@` 发件身份、Cc/Bcc、附件 ID、模板渲染后编辑），确认勾选后入队并写 `audit_log`；`GET /api/email/outbox` 查看发送记录；附件 `POST/GET /api/email/attachments`（单个 ≤ 8 MB、总计 ≤ 24 MB）。
+- 退信处理：配置 `INSIGHTS_JMAP_NOTIFY_*` 后，Worker 每 5 分钟扫描 `notifications@` 收件箱中未处理的投递状态通知（DSN），解析 `Final-Recipient / Status / Action / Diagnostic-Code`，写入屏蔽列表并把对应任务标为失败；管理员可在 Email → Bounces & suppressions 手动增删屏蔽。
+- 品牌邮件模板：与站点一致的纸色背景、1px 细线、衬线标题、无渐变/装饰卡片/远程图片/跟踪像素，HTML + 纯文本双语，兼容 Gmail / Outlook / Apple Mail / 移动端。
+
+## 新增公开 API（`https://api.billw.top`）
+
+| 方法与路径 | 说明 |
+|---|---|
+| `GET /v1/config` | 新增 `requireModeration`、`visitorIdentity`、`ownerDisplayName`、`ownerAvatarUrl` |
+| `GET/POST /v1/articles/{id}/comments`、`GET/POST /v1/guestbook` | 列表新增 `role/owner/verified/avatarUrl/pinned/likeCount/likedByMe/editedAt` 与置顶优先排序；提交支持 `email/displayName/notify`（无会话时必填）或已验证会话；返回 `verificationRequired/emailMasked` |
+| `POST /v1/visitors/request-verification` | 发送一次性验证/恢复链接，始终通用成功响应 |
+| `GET /v1/visitors/verify-preview?token=` | 不消费令牌的确认预览（邮箱、名称、待验证内容） |
+| `POST /v1/visitors/verify` | 消费令牌、标记邮箱已验证、设置访客会话 Cookie、补发提交确认 |
+| `GET/PATCH/DELETE /v1/visitor/me`、`POST /v1/visitor/logout`、`GET /v1/visitor/export` | 当前访客资料/偏好、修改、注销、导出、删除 |
+| `GET/POST /v1/comments/{id}/like` | 评论/留言点赞状态与 `action: like\|unlike`（需已验证访客会话） |
+| `GET/POST /v1/owner/session`（GET）、`POST /v1/owner/exchange`、`POST /v1/owner/logout`、`POST/PATCH/DELETE /v1/owner/comments*`、`POST /v1/owner/comments/{id}/pin` | 站主前台模式会话与发言、编辑、删除、置顶 |
+| `GET/POST /v1/unsubscribe` | 退订确认/偏好管理 HTML 页面与 RFC 8058 一键退订 |
+| `GET /v1/avatars/{default,owner,visitorId}` | 头像代理与回退 |
+
+## 新增管理 API（`https://insights.billw.top/api/*`）
+
+- Visitors / Verification：`GET /api/visitors`、`GET /api/visitors/{id}`、`PATCH /api/visitors/{id}`（备注/改名）、`POST /api/visitors/{id}/verification`（授予/撤销）、`POST /api/visitors/{id}/disabled`、`POST /api/visitors/{id}/delete`、`GET /api/visitors/{id}/export`、`GET /api/verifications`。
+- Engagement：`POST /api/comments/{id}/pin`、`PATCH /api/comments/{id}`（仅站主评论）、`GET /api/engagement/comment-likes`；`GET /api/comments` 增加邮箱、角色、认证、置顶、点赞数等字段，搜索支持邮箱。
+- Email：`GET /api/email/status`、`GET /api/email/jobs`、`POST /api/email/jobs/{id}/retry|cancel`、模板 CRUD/预览/测试/版本/恢复、`POST /api/email/send`、`GET /api/email/outbox`、附件上传下载、屏蔽列表增删。
+- BillW Mail（JMAP 代理，仅管理员会话可访问）：`GET /api/mail/status|mailboxes|emails|emails/{id}|identities|attachments|contacts`、`POST /api/mail/emails/{id}/action`、`POST /api/mail/send`、`POST/PATCH /api/mail/drafts`、联系人 CRUD。读取外部邮件 HTML 时使用 bluemonday 白名单净化并剥离远程图片/脚本/iframe；附件强制 `Content-Disposition: attachment` + CSP `sandbox`。
+- Settings：`GET /api/settings`（配置状态与身份计数，不含任何凭据）、`PATCH /api/settings`（评论/留言开关、审核开关、站主公开名称与头像、邮件发件名称/地址）、`POST /api/owner/grant`（生成前台站主模式授权码）。
+
+## 新增环境变量（完整模板见 `deploy/env.example`）
+
+`INSIGHTS_SITE_URL`、`INSIGHTS_PUBLIC_BASE_URL`、`INSIGHTS_UNSUB_SECRET`、`INSIGHTS_VISITOR_SESSION_TTL_HOURS`、`INSIGHTS_VERIFY_TOKEN_TTL_MINUTES`、`INSIGHTS_OWNER_SESSION_TTL_HOURS`、`INSIGHTS_OWNER_GRANT_TTL_MINUTES`、`INSIGHTS_SMTP_ADDR`（显式置空表示未配置）、`INSIGHTS_SMTP_USERNAME/PASSWORD/TLS/TLS_SERVER_NAME/TLS_INSECURE`、`INSIGHTS_MAIL_WORKER`、`INSIGHTS_MAIL_FROM_NAME/ADDRESS`、`INSIGHTS_MAIL_*_LIMIT`、`INSIGHTS_MAIL_DOMAIN`、`INSIGHTS_JMAP_URL/USER/PASSWORD`、`INSIGHTS_JMAP_NOTIFY_USER/PASSWORD`。
+
+## BillW Mail 外部投递可行性（2026-12-21 实测）
+
+- 腾讯云 Lighthouse 首尔默认封禁出站 TCP 25，且入站 25/465/587/993 均不可达；公网 IP 被 Spamhaus PBL 收录（127.0.0.11），无 PTR；`billw.top` 尚无 MX/SPF/DKIM/DMARC。
+- 选型首选 Stalwart Mail Server v1.3.2（AGPL-3.0，原生 JMAP/IMAP/SMTP/DKIM），但 v1.3 默认内存上限约 2.4 GiB，部署前必须调低并设置 systemd `MemoryMax`；Postfix+Dovecot 更轻量但不支持 JMAP。
+- 当前生产环境将 `INSIGHTS_MAIL_WORKER=0`、`INSIGHTS_SMTP_ADDR=`、`INSIGHTS_JMAP_PASSWORD=` 留空：邮件任务保持排队、后台如实显示"未配置"，BillW Mail 模块显示未连接；待腾讯云解封 25 端口、开放入站端口、设置 PTR、用户完成 DNS 记录后按 `deploy/mail/README.md` 部署 Stalwart 并填入凭据即可启用。详见 `deploy/mail/README.md`（含需用户完成的 DNS 记录清单）。
