@@ -78,6 +78,35 @@ func TestSessionsAndPasswordReset(t *testing.T) {
 	}
 }
 
+func TestShortPasswordAndRename(t *testing.T) {
+	ctx := context.Background()
+	store := newStore(t)
+	svc := New(store, time.Hour)
+	if err := svc.SetPassword(ctx, "admin", "initial-password-1"); err != nil {
+		t.Fatal(err)
+	}
+	user, _ := svc.Authenticate(ctx, "admin", "initial-password-1")
+	token, _, _, _ := svc.CreateSession(ctx, user.ID)
+	if err := svc.SetCredentials(ctx, "admin", "114514", "1919180"); err != nil {
+		t.Fatalf("set credentials: %v", err)
+	}
+	if _, err := svc.GetSession(ctx, token); err != ErrNoSession {
+		t.Fatalf("sessions should be invalidated after rename, got %v", err)
+	}
+	if _, err := svc.Authenticate(ctx, "admin", "initial-password-1"); err != ErrInvalidCredentials {
+		t.Fatalf("old username should fail, got %v", err)
+	}
+	if _, err := svc.Authenticate(ctx, "114514", "1919180"); err != nil {
+		t.Fatalf("new short password should authenticate: %v", err)
+	}
+	if _, err := HashPassword("1919"); err == nil {
+		t.Fatal("passwords shorter than 6 characters should be rejected")
+	}
+	if err := svc.SetCredentials(ctx, "missing", "someone", "123456"); err == nil {
+		t.Fatal("renaming a missing user should fail")
+	}
+}
+
 func TestPasswordChangeInvalidatesSessions(t *testing.T) {
 	ctx := context.Background()
 	store := newStore(t)

@@ -41,7 +41,7 @@ Usage:
   billw-insights migrate
   billw-insights backup --dir DIR [--keep N] [--tag TAG]
   billw-insights maintenance --dir DIR [--keep N] [--raw-days N]
-  billw-insights admin set-password --username admin [--password-stdin]
+  billw-insights admin set-password --username admin [--password-stdin] [--rename-from OLD]
   billw-insights verify-stats
   billw-insights version
 `, version, commit)
@@ -288,6 +288,7 @@ func cmdSetPassword(args []string) int {
 	fs := flag.NewFlagSet("admin set-password", flag.ContinueOnError)
 	username := fs.String("username", "admin", "admin username")
 	stdin := fs.Bool("password-stdin", false, "read password from stdin")
+	renameFrom := fs.String("rename-from", "", "rename an existing user while setting the password")
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}
@@ -320,8 +321,8 @@ func cmdSetPassword(args []string) int {
 		}
 		password = string(first)
 	}
-	if len(password) < 10 {
-		fmt.Fprintln(os.Stderr, "password must be at least 10 characters")
+	if len(password) < auth.MinPasswordLength {
+		fmt.Fprintln(os.Stderr, "password must be at least 6 characters")
 		return 1
 	}
 	cfg, err := config.Load()
@@ -336,8 +337,14 @@ func cmdSetPassword(args []string) int {
 	}
 	defer store.Close()
 	svc := auth.New(store, cfg.SessionTTL)
-	if err := svc.SetPassword(context.Background(), *username, password); err != nil {
-		fmt.Fprintln(os.Stderr, "set password:", err)
+	var err2 error
+	if *renameFrom != "" {
+		err2 = svc.SetCredentials(context.Background(), *renameFrom, *username, password)
+	} else {
+		err2 = svc.SetPassword(context.Background(), *username, password)
+	}
+	if err2 != nil {
+		fmt.Fprintln(os.Stderr, "set password:", err2)
 		return 1
 	}
 	fmt.Printf("password updated for %s\n", *username)

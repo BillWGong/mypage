@@ -179,8 +179,8 @@ func (s *Server) handlePassword(w http.ResponseWriter, r *http.Request, sess *au
 		httpx.WriteError(w, httpx.Err(http.StatusUnauthorized, "invalid_credentials", "Current password is incorrect."))
 		return
 	}
-	if len(in.NewPassword) < 10 || len(in.NewPassword) > 200 {
-		httpx.WriteError(w, httpx.BadRequest("New password must be at least 10 characters."))
+	if len(in.NewPassword) < auth.MinPasswordLength || len(in.NewPassword) > 200 {
+		httpx.WriteError(w, httpx.BadRequest("New password must be at least 6 characters."))
 		return
 	}
 	if err := s.Auth.UpdatePassword(r.Context(), sess.User.ID, in.NewPassword); err != nil {
