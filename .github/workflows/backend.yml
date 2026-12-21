@@ -1,0 +1,115 @@
+name: Backend
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'backend/**'
+      - 'insights/**'
+      - '.github/workflows/backend.yml'
+  pull_request:
+    paths:
+      - 'backend/**'
+      - 'insights/**'
+      - '.github/workflows/backend.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: backend-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  test-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.sum
+
+      - name: Go vet and tests
+        working-directory: backend
+        run: |
+          go vet ./...
+          go test -race ./...
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: insights/package-lock.json
+
+      - name: Build admin UI
+        working-directory: insights
+        run: |
+          npm ci --no-audit --no-fund
+          npm run build
+
+      - name: Embed admin UI
+        run: |
+          rm -rf backend/internal/web/dist
+          mkdir -p backend/internal/web/dist
+          cp -R insights/dist/. backend/internal/web/dist/
+
+      - name: Build backend binary
+        working-directory: backend
+        run: |
+          CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath \
+            -ldflags "-s -w -X main.version=${GITHUB_SHA::7} -X main.commit=${GITHUB_SHA}" \
+            -o ../billw-insights ./cmd/billw-insights
+          sha256sum ../billw-insights > ../billw-insights.sha256
+
+      - name: Package artifact
+        run: |
+          mkdir -p artifact
+          cp billw-insights billw-insights.sha256 artifact/
+          tar -czf "billw-insights-${GITHUB_SHA}.tar.gz" -C artifact .
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: billw-insights-${{ github.sha }}
+          path: billw-insights-${{ github.sha }}.tar.gz
+          retention-days: 14
+
+  deploy:
+    needs: test-build
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: billw-insights-${{ github.sha }}
+
+      - name: Configure SSH
+        env:
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$VPS_SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "$VPS_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          chmod 600 ~/.ssh/known_hosts
+
+      - name: Upload release
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+        run: |
+          SHA="${GITHUB_SHA}"
+          scp -i ~/.ssh/deploy_key -o UserKnownHostsFile=~/.ssh/known_hosts -o StrictHostKeyChecking=yes \
+            "billw-insights-${SHA}.tar.gz" "${VPS_USER}@${VPS_HOST}:incoming/${SHA}.tar.gz"
+
+      - name: Activate release
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+        run: |
+          SHA="${GITHUB_SHA}"
+          ssh -i ~/.ssh/deploy_key -o UserKnownHostsFile=~/.ssh/known_hosts -o StrictHostKeyChecking=yes \
+            "${VPS_USER}@${VPS_HOST}" "sudo /usr/local/sbin/billw-insights-deploy ${SHA}"

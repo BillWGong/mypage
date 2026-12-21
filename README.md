@@ -2,6 +2,8 @@
 
 自豪的使用 Vue3+Vite。
 
+站点包含首页、Essays（中英双语）、留言板 `/guestbook`（`/guestbook/zh`）、隐私说明 `/privacy`（`/privacy/zh`），并在文章页提供阅读量、点赞与评论。访问统计、点赞、评论、留言与 BillW Insights 管理后台的后端位于 `backend/`，管理后台源码位于 `insights/`，详见 [backend/README.md](backend/README.md) 与 [AGENTS.md](AGENTS.md)。
+
 ## 本地开发
 
 Node.js `^22.18.0` 或 `>=24.12.0`。
@@ -29,6 +31,11 @@ npm run preview
 - `scripts/indexnow.js`：`npm run indexnow` 向 IndexNow 提交本站公开页面。
 - `src/style.css`：主题颜色、字体、布局和响应式样式。
 - `src/components/ThemeSwitcher.vue`：主题选择及本地保存。
+- `src/lib/insights.js`：匿名访客标识、PV 上报（可见 1 秒后触发、幂等、不无限重试）、公开 API 客户端；`src/lib/i18n.js`：新增组件的中英文文案。
+- `src/components/{SiteStats,ArticleViews,LikeButton,CommentSection,CommentComposer,TurnstileWidget}.vue`：Footer 统计、文章阅读量、点赞、评论与留言表单。
+- `src/views/{GuestbookView,PrivacyView}.vue`：双语留言板与隐私/退出统计页面。
+- `backend/`：Go + SQLite WAL 后端与运维部署文件（`deploy/`）；`insights/`：BillW Insights 管理后台（Vue 3，独立构建并嵌入后端二进制）。
+- `.github/workflows/backend.yml`：后端测试、构建与低权限部署（仅 `backend/**`、`insights/**` 变更触发）。
 - `avatar.jpg`：原始头像；页面实际加载 `avatar-152.jpg` / `avatar-304.jpg`（按 1x/2x 裁切压缩，源图变更后需重新生成）。
 - `public/essays/`：Essays 封面，`.jpg` 供社交预览，`.webp` 供页面响应式加载。
 - `public/og.png`：1200×630 社交预览图（Open Graph / Twitter Card）。
@@ -45,6 +52,8 @@ npm run preview
 当然，你愿意的话可以自己改。
 ## 部署
 
-线上站点 <https://www.billw.top> 由 Vercel 托管，仓库关联 `main` 分支。推送到 `main` 后 Vercel 会自动执行 `npm run build` 并发布 `dist/`。
+线上站点 <https://www.billw.top> 由 Vercel 托管，仓库关联 `main` 分支。推送到 `main` 后 Vercel 会自动执行 `npm run build` 并发布 `dist/`。前端生产构建默认请求 `https://api.billw.top`；仅在生产域名（`www.billw.top`、`billw.top`）启用页面统计，Vercel Preview 与本地开发不会上报。
+
+后端与管理后台部署在首尔 VPS（Nginx 反代 `api.billw.top` 与 `insights.billw.top`），由 `main` 分支的后端工作流独立部署：测试 → 构建管理后台并嵌入 Go 二进制 → 通过低权限 `billwdeploy` 账户上传 → 备份 → 迁移 → 切换 → 健康检查（失败自动回滚）。部署结构、统计口径、备份恢复与排障见 [backend/README.md](backend/README.md)。
 
 其他托管平台默认使用根路径 `/`；部署在子路径时通过 `VITE_BASE_PATH=/your-path/ npm run build` 指定。
