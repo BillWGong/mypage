@@ -1,0 +1,35 @@
+[Unit]
+Description=BillW Insights API and admin (api.billw.top / insights.billw.top)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=billw
+Group=billw
+WorkingDirectory=/opt/billw-insights
+EnvironmentFile=/etc/billw-insights/env
+ExecStart=/opt/billw-insights/current/billw-insights serve
+Restart=always
+RestartSec=3
+TimeoutStopSec=20
+KillSignal=SIGTERM
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectControlGroups=true
+ProtectKernelModules=true
+RestrictSUIDSGID=true
+LockPersonality=true
+UMask=0027
+MemoryMax=192M
+LimitNOFILE=4096
+ReadWritePaths=/var/lib/billw-insights /var/backups/billw-insights
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=billw-insights
+
+[Install]
+WantedBy=multi-user.target

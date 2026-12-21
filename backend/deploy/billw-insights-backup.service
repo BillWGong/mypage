@@ -1,0 +1,18 @@
+[Unit]
+Description=BillW Insights maintenance (prune raw events + daily backup)
+After=local-fs.target
+
+[Service]
+Type=oneshot
+User=billw
+Group=billw
+WorkingDirectory=/opt/billw-insights
+EnvironmentFile=/etc/billw-insights/env
+ExecStart=/opt/billw-insights/current/billw-insights maintenance --dir /var/backups/billw-insights --keep 30 --raw-days 90
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+UMask=0027
+ReadWritePaths=/var/lib/billw-insights /var/backups/billw-insights
+SyslogIdentifier=billw-insights-backup
