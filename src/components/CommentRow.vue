@@ -14,6 +14,7 @@ const props = defineProps({
   depth: { type: String, default: 'root' },
   canReply: { type: Boolean, default: false },
   canPin: { type: Boolean, default: false },
+  showLikes: { type: Boolean, default: true },
   canReport: { type: Boolean, default: false },
   reported: { type: Boolean, default: false },
   reportBusy: { type: Boolean, default: false },
@@ -120,7 +121,7 @@ watch(() => props.item.id, () => {
       <div v-else class="comment-body" v-html="item.bodyHtml"></div>
 
       <div class="comment-actions">
-        <CommentLikeButton :comment="item" :language="language" />
+        <CommentLikeButton v-if="showLikes" :comment="item" :language="language" />
         <button v-if="canReply" class="text-btn" type="button" @click="emit('reply')">{{ t(language, 'comments.reply') }}</button>
         <template v-if="canManageOwn && !editing">
           <button class="text-btn" type="button" :disabled="busy" @click="startEdit">{{ t(language, 'comments.edit') }}</button>

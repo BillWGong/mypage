@@ -153,6 +153,7 @@ watch(() => props.language, reload)
         :language="language"
         kind="guestbook"
         :site-key="config.turnstileSiteKey || ''"
+        :legacy="config.visitorIdentity === false"
         @submitted="refreshList"
       />
     </section>
@@ -178,6 +179,7 @@ watch(() => props.language, reload)
             :can-reply="ownerMode && writesOpen"
             :can-pin="true"
             :can-report="!item.owner"
+            :show-likes="Boolean(config?.visitorIdentity)"
             :reported="Boolean(reported[item.id])"
             :report-busy="Boolean(reportBusy[item.id])"
             :report-error="Boolean(reportError[item.id])"
@@ -193,6 +195,7 @@ watch(() => props.language, reload)
                 :root-id="item.id"
                 depth="reply"
                 :can-report="!reply.owner"
+                :show-likes="Boolean(config?.visitorIdentity)"
                 :reported="Boolean(reported[reply.id])"
                 :report-busy="Boolean(reportBusy[reply.id])"
                 :report-error="Boolean(reportError[reply.id])"

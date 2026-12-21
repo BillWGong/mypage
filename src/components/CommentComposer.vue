@@ -23,10 +23,12 @@ const props = defineProps({
   parentId: { type: Number, default: null },
   replyToName: { type: String, default: '' },
   siteKey: { type: String, default: '' },
+  legacy: { type: Boolean, default: false },
 })
 const emit = defineEmits(['submitted', 'cancel'])
 
 const displayName = ref('')
+const nickname = ref('')
 const email = ref('')
 const body = ref('')
 const token = ref('')
@@ -44,6 +46,7 @@ const isReply = computed(() => props.parentId !== null && props.parentId !== und
 const ownerMode = computed(() => identity.owner)
 const visitor = computed(() => identity.visitor)
 const needsIdentity = computed(() => !ownerMode.value && !visitor.value)
+const legacyMode = computed(() => props.legacy && !ownerMode.value)
 const accountPath = computed(() => (props.language === 'zh' ? '/account/zh' : '/account'))
 const placeholder = computed(() => t(props.language, props.kind === 'guestbook' ? 'guestbook.bodyPlaceholder' : 'comments.bodyPlaceholder'))
 const submitText = computed(() => {
@@ -55,6 +58,7 @@ const emailValid = computed(() => EMAIL_RE.test(email.value.trim()))
 const disabled = computed(() => {
   if (submitting.value || !body.value.trim()) return true
   if (ownerMode.value) return false
+  if (legacyMode.value) return !nickname.value.trim() || (Boolean(props.siteKey) && !token.value)
   if (needsIdentity.value) return !emailValid.value || !displayName.value.trim()
   return Boolean(props.siteKey) && !token.value
 })
@@ -63,7 +67,10 @@ onMounted(() => {
   loadIdentity()
   try {
     const saved = localStorage.getItem(DISPLAY_NAME_KEY)
-    if (saved) displayName.value = saved
+    if (saved) {
+      displayName.value = saved
+      nickname.value = saved
+    }
   } catch {}
 })
 
@@ -81,7 +88,8 @@ function errorText(error) {
     case 'rate_limited': return t(props.language, 'comments.rateLimited')
     case 'duplicate_content': return t(props.language, 'comments.duplicate')
     case 'email_required': return t(props.language, 'comments.emailRequired')
-    case 'display_name_required': return t(props.language, 'comments.nameRequired')
+    case 'display_name_required':
+    case 'nickname_required': return t(props.language, 'comments.nameRequired')
     case 'invalid_request': return t(props.language, 'comments.invalid')
     case 'writes_unavailable':
     case 'comments_disabled':
@@ -139,10 +147,10 @@ async function submit() {
       clientToken,
       body: body.value.trim(),
       language: props.language,
-      nickname: visitor.value ? visitor.value.displayName : displayName.value.trim(),
+      nickname: legacyMode.value ? nickname.value.trim() : (visitor.value ? visitor.value.displayName : displayName.value.trim()),
       turnstileToken: token.value,
     }
-    if (!visitor.value) {
+    if (!visitor.value && !legacyMode.value) {
       payload.displayName = displayName.value.trim()
       payload.email = email.value.trim()
       payload.notify = { ...notify }
@@ -153,7 +161,7 @@ async function submit() {
       : await postComment(props.articleId, payload)
     if (!visitor.value) {
       try {
-        localStorage.setItem(DISPLAY_NAME_KEY, displayName.value.trim())
+        localStorage.setItem(DISPLAY_NAME_KEY, legacyMode.value ? nickname.value.trim() : displayName.value.trim())
       } catch {}
     }
     if (result?.verificationRequired) {
@@ -216,7 +224,22 @@ async function submit() {
       <RouterLink class="text-btn" :to="accountPath">{{ t(language, 'comments.manageIdentity') }}</RouterLink>
     </div>
 
-    <template v-if="needsIdentity">
+    <template v-if="legacyMode">
+      <div class="composer-fields">
+        <input
+          v-model="nickname"
+          class="text-input"
+          type="text"
+          maxlength="24"
+          autocomplete="nickname"
+          :placeholder="t(language, 'comments.displayNamePlaceholder')"
+          :aria-label="t(language, 'comments.displayName')"
+          required
+        />
+      </div>
+    </template>
+
+    <template v-else-if="needsIdentity">
       <div class="composer-fields">
         <input
           v-model="displayName"
@@ -252,7 +275,7 @@ async function submit() {
       required
     ></textarea>
 
-    <details v-if="needsIdentity" class="composer-notify">
+    <details v-if="needsIdentity && !legacyMode" class="composer-notify">
       <summary>{{ t(language, 'comments.notifyLegend') }}</summary>
       <div class="notify-grid">
         <label class="check-row"><input v-model="notify.replies" type="checkbox" /><span>{{ t(language, 'comments.notifyReplies') }}</span></label>
@@ -262,7 +285,7 @@ async function submit() {
       </div>
       <p class="form-note">{{ t(language, 'comments.notifyNote') }}</p>
     </details>
-    <p v-if="needsIdentity" class="form-note composer-email-note">{{ t(language, 'comments.emailNote') }}</p>
+    <p v-if="needsIdentity && !legacyMode" class="form-note composer-email-note">{{ t(language, 'comments.emailNote') }}</p>
 
     <TurnstileWidget v-if="!ownerMode && siteKey" :key="widgetKey" :site-key="siteKey" :language="language" @update:token="token = $event" />
 

@@ -38,6 +38,9 @@ type Service struct {
 	OnChange  func(articleID string)
 	Identity  *identity.Service
 	Mail      notify.Mailer
+	// LegacyInteractions temporarily enables anonymous nickname submissions
+	// while email verification / mail delivery is not configured.
+	LegacyInteractions bool
 
 	likeMu    sync.Mutex
 	likeSeen  map[string][]int64
@@ -226,13 +229,14 @@ func bit(v bool) string {
 // PublicConfig is consumed by the public site to decide whether forms are
 // available and which Turnstile site key to use.
 type PublicConfig struct {
-	CommentsEnabled   bool   `json:"commentsEnabled"`
-	GuestbookEnabled  bool   `json:"guestbookEnabled"`
-	TurnstileSiteKey  string `json:"turnstileSiteKey"`
-	RequireModeration bool   `json:"requireModeration"`
-	VisitorIdentity   bool   `json:"visitorIdentity"`
-	OwnerDisplayName  string `json:"ownerDisplayName"`
-	OwnerAvatarURL    string `json:"ownerAvatarUrl"`
+	CommentsEnabled    bool   `json:"commentsEnabled"`
+	GuestbookEnabled   bool   `json:"guestbookEnabled"`
+	TurnstileSiteKey   string `json:"turnstileSiteKey"`
+	RequireModeration  bool   `json:"requireModeration"`
+	VisitorIdentity    bool   `json:"visitorIdentity"`
+	LegacyInteractions bool   `json:"legacyInteractions"`
+	OwnerDisplayName   string `json:"ownerDisplayName"`
+	OwnerAvatarURL     string `json:"ownerAvatarUrl"`
 }
 
 func (s *Service) PublicConfig(ctx context.Context) (PublicConfig, error) {
@@ -241,10 +245,11 @@ func (s *Service) PublicConfig(ctx context.Context) (PublicConfig, error) {
 		return PublicConfig{}, err
 	}
 	cfg := PublicConfig{
-		RequireModeration: settings.RequireModeration,
-		VisitorIdentity:   true,
-		OwnerDisplayName:  settings.OwnerDisplayName,
-		OwnerAvatarURL:    settings.OwnerAvatarURL,
+		RequireModeration:  settings.RequireModeration,
+		VisitorIdentity:    !s.LegacyInteractions,
+		LegacyInteractions: s.LegacyInteractions,
+		OwnerDisplayName:   settings.OwnerDisplayName,
+		OwnerAvatarURL:     settings.OwnerAvatarURL,
 	}
 	if s.Ready {
 		cfg.TurnstileSiteKey = s.Turnstile.SiteKey
@@ -591,6 +596,12 @@ func (s *Service) CreateComment(ctx context.Context, in CreateInput) (CreateResu
 		}
 		visitor = in.Viewer
 		displayName = visitor.DisplayName
+	} else if s.LegacyInteractions {
+		var okName bool
+		displayName, okName = identity.NormalizeDisplayName(in.Nickname)
+		if !okName {
+			return CreateResult{}, httpx.Err(400, "nickname_required", "A nickname of 1–24 characters is required.")
+		}
 	} else {
 		var okEmail, okName bool
 		email, okEmail = identity.NormalizeEmail(in.Email)
@@ -629,10 +640,16 @@ func (s *Service) CreateComment(ctx context.Context, in CreateInput) (CreateResu
 		articleArg = sql.NullString{String: in.ArticleID, Valid: true}
 	}
 	html := RenderMarkdown(body)
+	visitorArg := sql.NullString{}
+	authorRole := "legacy"
+	if visitor != nil {
+		visitorArg = sql.NullString{String: visitor.ID, Valid: true}
+		authorRole = "visitor"
+	}
 	res, err := tx.ExecContext(ctx, `
 		INSERT INTO comments (scope, article_id, language, parent_id, reply_to_id, visitor_key, nickname, body, body_html, client_token, status, is_admin, visitor_id, author_role, created_at, updated_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, 'visitor', ?, ?)`,
-		in.Scope, articleArg, in.Language, rootID, replyToID, in.VisitorKey, displayName, body, html, in.ClientToken, status, visitor.ID, now, now)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?)`,
+		in.Scope, articleArg, in.Language, rootID, replyToID, in.VisitorKey, displayName, body, html, in.ClientToken, status, visitorArg, authorRole, now, now)
 	if err != nil {
 		if strings.Contains(err.Error(), "UNIQUE") {
 			var id int64
@@ -652,7 +669,7 @@ func (s *Service) CreateComment(ctx context.Context, in CreateInput) (CreateResu
 		if err != nil {
 			return CreateResult{}, httpx.Err(500, "internal_error", "Could not send verification email.")
 		}
-	} else if s.Mail != nil && visitor.EmailVerifiedAt != 0 {
+	} else if s.Mail != nil && visitor != nil && visitor.EmailVerifiedAt != 0 {
 		rootForThread := id
 		if rootID.Valid {
 			rootForThread = rootID.Int64

@@ -161,6 +161,7 @@ watch(() => props.articleId, reload)
           :can-reply="commentsOpen"
           :can-pin="true"
           :can-report="!item.owner"
+          :show-likes="Boolean(config?.visitorIdentity)"
           :reported="Boolean(reported[item.id])"
           :report-busy="Boolean(reportBusy[item.id])"
           :report-error="Boolean(reportError[item.id])"
@@ -178,6 +179,7 @@ watch(() => props.articleId, reload)
               depth="reply"
               :can-reply="commentsOpen"
               :can-report="!reply.owner"
+              :show-likes="Boolean(config?.visitorIdentity)"
               :reported="Boolean(reported[reply.id])"
               :report-busy="Boolean(reportBusy[reply.id])"
               :report-error="Boolean(reportError[reply.id])"
@@ -196,6 +198,7 @@ watch(() => props.articleId, reload)
           :parent-id="replyTarget.id"
           :reply-to-name="replyTarget.name"
           :site-key="config?.turnstileSiteKey || ''"
+          :legacy="config?.visitorIdentity === false"
           @cancel="closeReply"
           @submitted="onReplySubmitted"
         />
@@ -222,6 +225,7 @@ watch(() => props.articleId, reload)
         kind="article"
         :article-id="articleId"
         :site-key="config.turnstileSiteKey || ''"
+        :legacy="config.visitorIdentity === false"
         @submitted="onRootSubmitted"
       />
     </div>

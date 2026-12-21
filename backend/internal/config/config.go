@@ -60,6 +60,10 @@ type Config struct {
 	JMAPNotifyUser     string
 	JMAPNotifyPassword string
 	MailDomain         string
+
+	// LegacyInteractions temporarily restores anonymous nickname + Turnstile
+	// comments while visitor email identity is unavailable.
+	LegacyInteractions bool
 }
 
 // Turnstile test keys documented by Cloudflare. They must never enable public
@@ -202,6 +206,7 @@ func Load() (*Config, error) {
 	cfg.JMAPNotifyUser = envOr("INSIGHTS_JMAP_NOTIFY_USER", "notifications@billw.top")
 	cfg.JMAPNotifyPassword = envOr("INSIGHTS_JMAP_NOTIFY_PASSWORD", "")
 	cfg.MailDomain = envOr("INSIGHTS_MAIL_DOMAIN", "billw.top")
+	cfg.LegacyInteractions = envOr("INSIGHTS_LEGACY_INTERACTIONS", "0") == "1"
 
 	if cfg.SMTPTLS != "none" && cfg.SMTPTLS != "starttls" && cfg.SMTPTLS != "tls" {
 		return nil, fmt.Errorf("INSIGHTS_SMTP_TLS must be none, starttls or tls")

@@ -46,22 +46,23 @@ const nav = computed(() => [
   { name: 'overview', to: '/', label: t('nav.overview') },
   { name: 'analytics', to: '/analytics', label: t('nav.analytics') },
 ])
+const notReady = computed(() => (locale.value === 'zh' ? '（未启用）' : ' (not enabled)'))
 const identityNav = computed(() => [
-  { name: 'visitors', to: '/visitors', label: t('nav.visitors') },
-  { name: 'verifications', to: '/verification', label: t('nav.verification') },
+  { name: 'visitors', to: '/visitors', label: t('nav.visitors') + notReady.value },
+  { name: 'verifications', to: '/verification', label: t('nav.verification') + notReady.value },
 ])
 const engagementNav = computed(() => [
   { name: 'likes', to: '/engagement/likes', label: t('nav.likes') },
-  { name: 'comment-likes', to: '/engagement/comment-likes', label: t('nav.commentLikes') },
+  { name: 'comment-likes', to: '/engagement/comment-likes', label: t('nav.commentLikes') + notReady.value },
   { name: 'comments', to: '/engagement/comments', label: t('nav.comments') },
   { name: 'guestbook', to: '/engagement/guestbook', label: t('nav.guestbook') },
   { name: 'moderation', to: '/engagement/moderation', label: t('nav.moderation') },
   { name: 'reports', to: '/engagement/reports', label: t('nav.reports') },
 ])
 const emailNav = computed(() => [
-  { name: 'email', to: '/email', label: t('nav.email') },
-  { name: 'templates', to: '/email/templates', label: t('nav.templates') },
-  { name: 'compose', to: '/email/compose', label: t('nav.compose') },
+  { name: 'email', to: '/email', label: t('nav.email') + notReady.value },
+  { name: 'templates', to: '/email/templates', label: t('nav.templates') + notReady.value },
+  { name: 'compose', to: '/email/compose', label: t('nav.compose') + notReady.value },
 ])
 </script>
 
@@ -112,7 +113,7 @@ const emailNav = computed(() => [
         </RouterLink>
 
         <p class="nav-heading">&nbsp;</p>
-        <RouterLink class="nav-link" to="/mail" :class="{ active: route.name === 'mail' }">{{ t('nav.mail') }}</RouterLink>
+        <RouterLink class="nav-link" to="/mail" :class="{ active: route.name === 'mail' }">{{ t('nav.mail') }}{{ notReady }}</RouterLink>
         <RouterLink class="nav-link" to="/settings" :class="{ active: route.name === 'settings' }">{{ t('nav.settings') }}</RouterLink>
         <RouterLink class="nav-link" to="/system" :class="{ active: route.name === 'system' }">{{ t('nav.system') }}</RouterLink>
       </nav>

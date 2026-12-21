@@ -86,6 +86,7 @@ func New(cfg *config.Config, store *db.Store) (*Server, error) {
 	turnstile := engagement.NewTurnstile(cfg.TurnstileSiteKey, cfg.TurnstileSecret)
 	engagementSvc := engagement.New(store, loc, turnstile, cfg.TurnstileReady(), sec)
 	engagementSvc.OnChange = analyticsSvc.InvalidateArticle
+	engagementSvc.LegacyInteractions = cfg.LegacyInteractions
 
 	mailSvc := mailer.New(store, loc, mailer.Options{
 		SMTP: mailer.SMTPConfig{

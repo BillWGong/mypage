@@ -40,7 +40,6 @@ const accountPath = computed(() => (lang.value === 'zh' ? '/account/zh' : '/acco
       <SiteStats />
       <span class="build-credit" lang="en">Proudly built with Vue 3 and Vite.</span>
       <span class="footer-links">
-        <RouterLink :to="accountPath">{{ t(lang, 'footer.account') }}</RouterLink>
         <RouterLink :to="privacyPath">{{ t(lang, 'footer.privacy') }}</RouterLink>
         <a href="https://billw.top">billw.top<PageIcon name="external" /></a>
       </span>
