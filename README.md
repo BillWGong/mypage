@@ -25,7 +25,7 @@ npm run preview
 ## 修改内容
 
 - `src/views/HomeView.vue`：个人介绍、项目、近况、联系方式；项目列表在 `projects` 数组中，`featured: true` 为主推项目。
-- `src/content/essays/*.md`：Essays 正文与 front matter，是文章页面、Markdown 输出、RSS、llms 文件和列表的唯一数据源。新增文章时添加同名 `.en.md` / `.zh.md` 即可；`externalLinks` 维护外部发表地址。
+- `src/content/essays/*.md`：Essays 正文与 front matter，是文章页面、Markdown 输出、RSS、llms 文件和列表的唯一数据源。新增文章时添加同名 `.en.md` / `.zh.md` 即可；`externalLinks` 维护外部发表地址。可选 front matter `embed: "ring"` 会在第一个二级标题前嵌入共享的 `RingDemo` 交互组件，正文、Markdown 与 Copy for AI 仍只输出纯文本原文。
 - `scripts/essays.js`：解析 front matter、渲染正文、生成 SEO 结构化数据。
 - `scripts/prerender.js`：生产构建后预渲染页面并生成 `/essays/*.md`、`/essays/feed.xml`、`/essays/index.json`、`sitemap.xml`、`llms.txt`、`llms-full.txt`。
 - `scripts/indexnow.js`：`npm run indexnow` 向 IndexNow 提交本站公开页面。

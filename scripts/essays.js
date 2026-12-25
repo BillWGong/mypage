@@ -261,6 +261,7 @@ export function loadEssays() {
         coverWidth: Number(meta.coverWidth),
         coverHeight: Number(meta.coverHeight),
         externalLinks,
+        embed: typeof meta.embed === 'string' ? meta.embed : '',
         draft: meta.draft === true,
         path: essayPath,
         markdownPath,

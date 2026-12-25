@@ -5,6 +5,7 @@ import CopyForAi from '../components/CopyForAi.vue'
 import ArticleViews from '../components/ArticleViews.vue'
 import LikeButton from '../components/LikeButton.vue'
 import CommentSection from '../components/CommentSection.vue'
+import RingDemo from '../components/RingDemo.vue'
 import { coverSrcset, findEssay, versionsOf } from '../lib/essays'
 import { applyHead } from '../lib/head'
 
@@ -15,6 +16,15 @@ const props = defineProps({
 
 const essay = computed(() => findEssay(props.slug, props.language))
 const versions = computed(() => (essay.value ? versionsOf(essay.value) : []))
+const embeddedHtml = computed(() => {
+  if (!essay.value || essay.value.embed !== 'ring' || !essay.value.html) return null
+  const split = essay.value.html.indexOf('<h2')
+  if (split < 0) return null
+  return {
+    before: essay.value.html.slice(0, split),
+    after: essay.value.html.slice(split),
+  }
+})
 
 watchEffect(() => essay.value && applyHead(essay.value.head))
 </script>
@@ -67,7 +77,12 @@ watchEffect(() => essay.value && applyHead(essay.value.head))
       </picture>
     </figure>
 
-    <section class="essay-body" v-html="essay.html"></section>
+    <template v-if="essay.embed === 'ring' && embeddedHtml">
+      <section class="essay-body" v-html="embeddedHtml.before"></section>
+      <RingDemo :language="essay.language" />
+      <section class="essay-body" v-html="embeddedHtml.after"></section>
+    </template>
+    <section v-else class="essay-body" v-html="essay.html"></section>
 
     <footer class="essay-footer" lang="en">
       <p v-if="essay.externalLinks.length" class="essay-also">
