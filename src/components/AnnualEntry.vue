@@ -3,14 +3,14 @@ import { computed } from 'vue'
 import { useRoute } from 'vue-router'
 import { routeLanguage, t } from '../lib/i18n'
 
-// 26:SELECTED — BillW's 2026 annual selections. English is the default entry
-// (billw.top defaults to English); update the origin here once a custom
-// domain is bound to the annual site.
-const SELECTED_ORIGIN = 'https://37s29qmmiook0irwxit.traesite.cn/'
+// 26:SELECTED — BillW's 2026 annual selections. The static export lives in
+// public/26 (copied from the annual site's dist/build), so it is served from
+// billw.top/26/. English is the default entry.
+const SELECTED_PATH = '/26/'
 
 const route = useRoute()
 const lang = computed(() => routeLanguage(route))
-const selectedUrl = computed(() => `${SELECTED_ORIGIN}${lang.value === 'zh' ? '' : 'en/'}`)
+const selectedUrl = computed(() => `${SELECTED_PATH}${lang.value === 'zh' ? '' : 'en/'}`)
 </script>
 
 <template>
@@ -18,8 +18,6 @@ const selectedUrl = computed(() => `${SELECTED_ORIGIN}${lang.value === 'zh' ? ''
     <a
       class="annual-card"
       :href="selectedUrl"
-      target="_blank"
-      rel="noopener noreferrer"
       :lang="lang === 'zh' ? 'zh-CN' : 'en'"
       :aria-label="t(lang, 'annual.aria')"
     >
