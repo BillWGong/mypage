@@ -12,6 +12,7 @@ cover: "/essays/hong-kong-to-seoul/cover.jpg"
 coverAlt: "A red network cable crosses the water between two stacks of servers, with Hong Kong and Seoul on opposite shores."
 coverWidth: 1800
 coverHeight: 720
+shareImage: "/essays/hong-kong-to-seoul/share-en.jpg"
 externalLinks: [{"label": "X Articles", "url": "https://x.com/yankaxh1207/status/2134652688201916437"}]
 draft: false
 ---

@@ -1,5 +1,6 @@
 const SITE = 'https://www.billw.top'
 const AUTHOR = 'BillW Gong'
+export const TWITTER_HANDLE = '@yankaxh1207'
 
 export const homeHead = {
   title: 'BillW Gong — developer & builder',
@@ -16,6 +17,7 @@ export const homeHead = {
     image: `${SITE}/og.png`,
     imageWidth: 1200,
     imageHeight: 630,
+    imageType: 'image/png',
     imageAlt: 'BillW Gong — developer & builder',
     locale: 'en_US',
     localeAlternate: [],
@@ -23,9 +25,12 @@ export const homeHead = {
   },
   twitter: {
     card: 'summary_large_image',
+    site: TWITTER_HANDLE,
+    creator: TWITTER_HANDLE,
     title: 'BillW Gong — developer & builder',
     description: 'A developer in Shenzhen, China. Building dsh-go-mac and other open-source tools.',
     image: `${SITE}/og.png`,
+    imageAlt: 'BillW Gong — developer & builder',
   },
   jsonLd: {
     '@context': 'https://schema.org',
@@ -55,6 +60,7 @@ function bilingualPageHead({ enPath, zhPath, enTitle, zhTitle, enDescription, zh
   const canonical = `${SITE}${zh ? zhPath : enPath}`
   const title = zh ? zhTitle : enTitle
   const description = zh ? zhDescription : enDescription
+  const imageAlt = zh ? 'BillW Gong — 开发者与构建者' : 'BillW Gong — developer & builder'
   return {
     htmlLang: zh ? 'zh-CN' : 'en',
     title,
@@ -73,16 +79,20 @@ function bilingualPageHead({ enPath, zhPath, enTitle, zhTitle, enDescription, zh
       image: `${SITE}/og.png`,
       imageWidth: 1200,
       imageHeight: 630,
-      imageAlt: 'BillW Gong — developer & builder',
+      imageType: 'image/png',
+      imageAlt,
       locale: zh ? 'zh_CN' : 'en_US',
       localeAlternate: [zh ? 'en_US' : 'zh_CN'],
       publishedTime: '',
     },
     twitter: {
       card: 'summary_large_image',
+      site: TWITTER_HANDLE,
+      creator: TWITTER_HANDLE,
       title,
       description,
       image: `${SITE}/og.png`,
+      imageAlt,
     },
     jsonLd: {
       '@context': 'https://schema.org',
@@ -228,9 +238,11 @@ export function applyHead(head) {
   setMeta('property', 'og:image', og.image)
   setMeta('property', 'og:image:width', og.imageWidth)
   setMeta('property', 'og:image:height', og.imageHeight)
+  setMeta('property', 'og:image:type', og.imageType)
   setMeta('property', 'og:image:alt', og.imageAlt)
   setMeta('property', 'og:locale', og.locale)
   setMeta('property', 'article:published_time', og.publishedTime)
+  setMeta('property', 'article:modified_time', og.modifiedTime)
 
   removeAll('meta[property="og:locale:alternate"]')
   for (const locale of og.localeAlternate ?? []) {
@@ -242,9 +254,12 @@ export function applyHead(head) {
 
   const twitter = head.twitter ?? {}
   setMeta('name', 'twitter:card', twitter.card)
+  setMeta('name', 'twitter:site', twitter.site)
+  setMeta('name', 'twitter:creator', twitter.creator)
   setMeta('name', 'twitter:title', twitter.title)
   setMeta('name', 'twitter:description', twitter.description)
   setMeta('name', 'twitter:image', twitter.image)
+  setMeta('name', 'twitter:image:alt', twitter.imageAlt)
 
   removeAll('link[rel="alternate"][hreflang]')
   for (const alternate of head.alternates ?? []) {

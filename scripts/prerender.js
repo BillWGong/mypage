@@ -52,6 +52,7 @@ function renderHead(head) {
   if (og.image) tags.push(`<meta property="og:image" content="${escapeHtml(og.image)}" />`)
   if (og.imageWidth) tags.push(`<meta property="og:image:width" content="${escapeHtml(og.imageWidth)}" />`)
   if (og.imageHeight) tags.push(`<meta property="og:image:height" content="${escapeHtml(og.imageHeight)}" />`)
+  if (og.imageType) tags.push(`<meta property="og:image:type" content="${escapeHtml(og.imageType)}" />`)
   if (og.imageAlt) tags.push(`<meta property="og:image:alt" content="${escapeHtml(og.imageAlt)}" />`)
   if (og.locale) tags.push(`<meta property="og:locale" content="${escapeHtml(og.locale)}" />`)
   for (const locale of og.localeAlternate ?? []) {
@@ -60,13 +61,19 @@ function renderHead(head) {
   if (og.publishedTime) {
     tags.push(`<meta property="article:published_time" content="${escapeHtml(og.publishedTime)}" />`)
   }
+  if (og.modifiedTime) {
+    tags.push(`<meta property="article:modified_time" content="${escapeHtml(og.modifiedTime)}" />`)
+  }
 
   if (twitter.card) tags.push(`<meta name="twitter:card" content="${escapeHtml(twitter.card)}" />`)
+  if (twitter.site) tags.push(`<meta name="twitter:site" content="${escapeHtml(twitter.site)}" />`)
+  if (twitter.creator) tags.push(`<meta name="twitter:creator" content="${escapeHtml(twitter.creator)}" />`)
   if (twitter.title) tags.push(`<meta name="twitter:title" content="${escapeHtml(twitter.title)}" />`)
   if (twitter.description) {
     tags.push(`<meta name="twitter:description" content="${escapeHtml(twitter.description)}" />`)
   }
   if (twitter.image) tags.push(`<meta name="twitter:image" content="${escapeHtml(twitter.image)}" />`)
+  if (twitter.imageAlt) tags.push(`<meta name="twitter:image:alt" content="${escapeHtml(twitter.imageAlt)}" />`)
 
   if (head.jsonLd) {
     tags.push(
@@ -204,11 +211,18 @@ for (const essay of essays) {
         `\n    <xhtml:link rel="alternate" hreflang="${escapeXml(version.htmlLang)}" href="${SITE_URL}${version.path}" />`,
     )
     .join('')
+  const imagePath = essay.cover || essay.shareImage
+  const imageAlt = essay.cover ? essay.coverAlt : essay.shareAlt
+  const image = `\n    <image:image>
+      <image:loc>${escapeXml(`${SITE_URL}${imagePath}`)}</image:loc>
+      <image:caption>${escapeXml(imageAlt)}</image:caption>
+      <image:title>${escapeXml(essay.title)}</image:title>
+    </image:image>`
   sitemapEntries.push(`  <url>
     <loc>${SITE_URL}${essay.path}</loc>
     <lastmod>${essay.updatedAt}</lastmod>${alternates}
     <changefreq>yearly</changefreq>
-    <priority>0.7</priority>
+    <priority>0.7</priority>${image}
   </url>`)
 }
 
@@ -237,7 +251,7 @@ for (const page of [
 }
 
 const sitemap = `<?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">
 ${sitemapEntries.join('\n')}
 </urlset>
 `

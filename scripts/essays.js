@@ -2,16 +2,24 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import MarkdownIt from 'markdown-it'
+import { TWITTER_HANDLE } from '../src/lib/head.js'
 
 const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 
 export const CONTENT_DIR = path.join(projectRoot, 'src/content/essays')
+export const PUBLIC_DIR = path.join(projectRoot, 'public')
 export const SITE_URL = 'https://www.billw.top'
 export const AUTHOR = 'BillW Gong'
 export const ESSAYS_PATH = '/essays'
 export const FEED_PATH = '/essays/feed.xml'
 export const PERSON_ID = `${SITE_URL}/#person`
 export const ESSAYS_COLLECTION_ID = `${SITE_URL}${ESSAYS_PATH}#collection`
+// Share card fallback when an essay has no cover of its own.
+export const DEFAULT_SHARE_IMAGE = '/og.png'
+const DEFAULT_SHARE_ALT = {
+  en: 'BillW Gong — developer & builder',
+  zh: 'BillW Gong — 开发者与构建者',
+}
 
 const markdown = new MarkdownIt({
   html: false,
@@ -34,9 +42,55 @@ const requiredFields = [
   'description',
   'author',
   'publishedAt',
-  'cover',
-  'coverAlt',
 ]
+
+// Reads intrinsic dimensions straight from the file so social metadata always
+// matches the bytes that are actually served (JPEG, PNG and WebP).
+export function imageSize(file) {
+  const buffer = fs.readFileSync(file)
+  if (buffer.length > 24 && buffer.readUInt32BE(0) === 0x89504e47 && buffer.toString('ascii', 12, 16) === 'IHDR') {
+    return { width: buffer.readUInt32BE(16), height: buffer.readUInt32BE(20), type: 'image/png' }
+  }
+  if (buffer.length > 4 && buffer[0] === 0xff && buffer[1] === 0xd8) {
+    let offset = 2
+    while (offset + 9 < buffer.length) {
+      if (buffer[offset] !== 0xff) {
+        offset += 1
+        continue
+      }
+      const marker = buffer[offset + 1]
+      if (marker >= 0xc0 && marker <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(marker)) {
+        return { height: buffer.readUInt16BE(offset + 5), width: buffer.readUInt16BE(offset + 7), type: 'image/jpeg' }
+      }
+      if (marker === 0xd8 || marker === 0xd9 || (marker >= 0xd0 && marker <= 0xd7)) {
+        offset += 2
+        continue
+      }
+      offset += 2 + buffer.readUInt16BE(offset + 2)
+    }
+  }
+  if (buffer.length > 30 && buffer.toString('ascii', 0, 4) === 'RIFF' && buffer.toString('ascii', 8, 12) === 'WEBP') {
+    const format = buffer.toString('ascii', 12, 16)
+    if (format === 'VP8X') return { width: 1 + buffer.readUIntLE(24, 3), height: 1 + buffer.readUIntLE(27, 3), type: 'image/webp' }
+    if (format === 'VP8 ') return { width: buffer.readUInt16LE(26) & 0x3fff, height: buffer.readUInt16LE(28) & 0x3fff, type: 'image/webp' }
+    if (format === 'VP8L') {
+      const bits = buffer.readUInt32LE(21)
+      return { width: (bits & 0x3fff) + 1, height: ((bits >> 14) & 0x3fff) + 1, type: 'image/webp' }
+    }
+  }
+  throw new Error(`Unsupported or unreadable image: ${file}`)
+}
+
+function requirePublicImage(relativePath, context) {
+  if (typeof relativePath !== 'string' || !relativePath.startsWith('/')) {
+    throw new Error(`${context}: image path must be root-relative (e.g. "/essays/slug/cover.jpg")`)
+  }
+  const file = path.join(PUBLIC_DIR, relativePath)
+  if (!file.startsWith(PUBLIC_DIR + path.sep) || !fs.existsSync(file)) {
+    throw new Error(`${context}: image not found under public/: ${relativePath}`)
+  }
+  return imageSize(file)
+}
 
 export function essayFiles() {
   return fs
@@ -100,7 +154,7 @@ function formatDate(isoDate) {
 
 function buildHead(essay, versions) {
   const canonical = `${SITE_URL}${essay.path}`
-  const image = `${SITE_URL}${essay.cover}`
+  const image = `${SITE_URL}${essay.shareImage}`
   const alternates = versions.map((version) => ({
     hreflang: version.htmlLang,
     href: `${SITE_URL}${version.path}`,
@@ -121,18 +175,23 @@ function buildHead(essay, versions) {
       description: essay.description,
       url: canonical,
       image,
-      imageWidth: essay.coverWidth,
-      imageHeight: essay.coverHeight,
-      imageAlt: essay.coverAlt,
+      imageWidth: essay.shareImageWidth,
+      imageHeight: essay.shareImageHeight,
+      imageType: essay.shareImageType,
+      imageAlt: essay.shareAlt,
       locale: essay.ogLocale,
       localeAlternate: versions.filter((version) => version.id !== essay.id).map((version) => version.ogLocale),
       publishedTime: essay.publishedAt,
+      modifiedTime: essay.updatedAt ?? essay.publishedAt,
     },
     twitter: {
       card: 'summary_large_image',
+      site: TWITTER_HANDLE,
+      creator: TWITTER_HANDLE,
       title: essay.title,
       description: essay.description,
       image,
+      imageAlt: essay.shareAlt,
     },
     jsonLd: {
       '@context': 'https://schema.org',
@@ -155,7 +214,16 @@ function buildHead(essay, versions) {
         name: essay.author,
         url: `${SITE_URL}/`,
       },
-      image: [image],
+      image: [
+        {
+          '@type': 'ImageObject',
+          url: image,
+          contentUrl: image,
+          width: essay.shareImageWidth,
+          height: essay.shareImageHeight,
+          caption: essay.shareAlt,
+        },
+      ],
       url: canonical,
       mainEntityOfPage: { '@type': 'WebPage', '@id': canonical },
       isPartOf: {
@@ -173,6 +241,7 @@ function buildIndexHead(published) {
   const primary = published.find((essay) => essay.language === 'en') ?? published[0]
   const description =
     'Essays by BillW Gong on work, memory, and the parts of a project worth doing again. Available in English and Simplified Chinese.'
+  const image = `${SITE_URL}${primary.shareImage}`
 
   return {
     title: `Essays — ${AUTHOR}`,
@@ -184,19 +253,23 @@ function buildIndexHead(published) {
       title: `Essays — ${AUTHOR}`,
       description,
       url: `${SITE_URL}${ESSAYS_PATH}`,
-      image: `${SITE_URL}${primary.cover}`,
-      imageWidth: primary.coverWidth,
-      imageHeight: primary.coverHeight,
-      imageAlt: primary.coverAlt,
+      image,
+      imageWidth: primary.shareImageWidth,
+      imageHeight: primary.shareImageHeight,
+      imageType: primary.shareImageType,
+      imageAlt: primary.shareAlt,
       locale: 'en_US',
       localeAlternate: ['zh_CN'],
       publishedTime: '',
     },
     twitter: {
       card: 'summary_large_image',
+      site: TWITTER_HANDLE,
+      creator: TWITTER_HANDLE,
       title: `Essays — ${AUTHOR}`,
       description,
-      image: `${SITE_URL}${primary.cover}`,
+      image,
+      imageAlt: primary.shareAlt,
     },
     jsonLd: {
       '@context': 'https://schema.org',
@@ -236,6 +309,31 @@ export function loadEssays() {
         }
       }
 
+      // The on-page cover is optional. When present it must carry alt text and
+      // its declared dimensions must match the real file.
+      const cover = typeof meta.cover === 'string' ? meta.cover : ''
+      const coverAlt = typeof meta.coverAlt === 'string' ? meta.coverAlt : ''
+      if (cover && !coverAlt) throw new Error(`${file}: "cover" needs "coverAlt" for image alt text`)
+      if (!cover && coverAlt) throw new Error(`${file}: "coverAlt" is set without "cover"`)
+
+      let coverImage = null
+      if (cover) {
+        coverImage = requirePublicImage(cover, file)
+        if (meta.coverWidth !== undefined && Number(meta.coverWidth) !== coverImage.width) {
+          throw new Error(`${file}: coverWidth is ${meta.coverWidth}, but public${cover} is ${coverImage.width}px wide`)
+        }
+        if (meta.coverHeight !== undefined && Number(meta.coverHeight) !== coverImage.height) {
+          throw new Error(`${file}: coverHeight is ${meta.coverHeight}, but public${cover} is ${coverImage.height}px tall`)
+        }
+      }
+
+      // Social card image: an explicit `shareImage` (1200×630 card), else the
+      // article cover, else the site's default brand card.
+      const sharePath = typeof meta.shareImage === 'string' && meta.shareImage ? meta.shareImage : cover || DEFAULT_SHARE_IMAGE
+      const shareImage = coverImage && sharePath === cover ? coverImage : requirePublicImage(sharePath, file)
+      const shareAlt =
+        (typeof meta.shareAlt === 'string' && meta.shareAlt) || coverAlt || DEFAULT_SHARE_ALT[meta.language]
+
       const copyFooter = [
         `Published: ${meta.publishedAt}`,
         `Official edition: ${SITE_URL}${essayPath}`,
@@ -256,10 +354,15 @@ export function loadEssays() {
         publishedAt: meta.publishedAt,
         updatedAt: meta.updatedAt ?? meta.publishedAt,
         dateLabel: formatDate(meta.publishedAt),
-        cover: meta.cover,
-        coverAlt: meta.coverAlt,
-        coverWidth: Number(meta.coverWidth),
-        coverHeight: Number(meta.coverHeight),
+        cover,
+        coverAlt,
+        coverWidth: coverImage?.width ?? 0,
+        coverHeight: coverImage?.height ?? 0,
+        shareImage: sharePath,
+        shareImageWidth: shareImage.width,
+        shareImageHeight: shareImage.height,
+        shareImageType: shareImage.type,
+        shareAlt,
         externalLinks,
         embed: typeof meta.embed === 'string' ? meta.embed : '',
         draft: meta.draft === true,

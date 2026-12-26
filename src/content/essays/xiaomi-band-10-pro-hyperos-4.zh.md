@@ -12,6 +12,7 @@ cover: "/essays/xiaomi-band-10-pro-hyperos-4/cover.jpg"
 coverAlt: "插画：小米手环显示着尚未更新的三项运动环进度，背后是放大的半透明运动环。"
 coverWidth: 1800
 coverHeight: 900
+shareImage: "/essays/xiaomi-band-10-pro-hyperos-4/share-zh.jpg"
 externalLinks: []
 embed: "ring"
 draft: false

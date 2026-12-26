@@ -60,9 +60,10 @@ watchEffect(() => essay.value && applyHead(essay.value.head))
       </div>
     </header>
 
-    <figure class="essay-cover">
+    <figure v-if="essay.cover" class="essay-cover">
       <picture>
         <source
+          v-if="coverSrcset(essay)"
           type="image/webp"
           :srcset="coverSrcset(essay)"
           sizes="(max-width: 600px) calc(100vw - 48px), min(calc(100vw - 64px), 704px)"
@@ -72,6 +73,7 @@ watchEffect(() => essay.value && applyHead(essay.value.head))
           :width="essay.coverWidth"
           :height="essay.coverHeight"
           :alt="essay.coverAlt"
+          decoding="async"
           fetchpriority="high"
         />
       </picture>

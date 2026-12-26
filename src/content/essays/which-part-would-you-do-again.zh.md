@@ -12,6 +12,7 @@ cover: "/essays/which-part-would-you-do-again/cover-zh.jpg"
 coverAlt: "黑白版画：一个人坐在树下，身旁靠着吉他和背包，半空中漂浮着几张装在相框里的旧照片。"
 coverWidth: 1200
 coverHeight: 1000
+shareImage: "/essays/which-part-would-you-do-again/share-zh.jpg"
 externalLinks: [{"label": "X Articles", "url": "https://x.com/yankaxh1207/status/2132482212788420613"}, {"label": "Zhihu", "url": "https://zhuanlan.zhihu.com/p/2115934971881969067"}]
 draft: "false"
 ---

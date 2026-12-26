@@ -21,6 +21,24 @@
       ]
     },
     {
+      "source": "/essays/(.*).jpg",
+      "headers": [
+        { "key": "Cache-Control", "value": "public, max-age=86400, stale-while-revalidate=604800" }
+      ]
+    },
+    {
+      "source": "/essays/(.*).png",
+      "headers": [
+        { "key": "Cache-Control", "value": "public, max-age=86400, stale-while-revalidate=604800" }
+      ]
+    },
+    {
+      "source": "/essays/(.*).webp",
+      "headers": [
+        { "key": "Cache-Control", "value": "public, max-age=86400, stale-while-revalidate=604800" }
+      ]
+    },
+    {
       "source": "/(.*).md",
       "headers": [
         { "key": "Content-Type", "value": "text/markdown; charset=utf-8" }

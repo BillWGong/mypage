@@ -12,6 +12,7 @@ cover: "/essays/xiaomi-band-10-pro-hyperos-4/cover.jpg"
 coverAlt: "Illustration of a Xiaomi Smart Band showing three activity rings at old progress, with larger translucent activity rings behind it."
 coverWidth: 1800
 coverHeight: 900
+shareImage: "/essays/xiaomi-band-10-pro-hyperos-4/share-en.jpg"
 externalLinks: []
 embed: "ring"
 draft: false

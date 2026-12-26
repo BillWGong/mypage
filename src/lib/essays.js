@@ -1,7 +1,8 @@
 import { essays, editions } from 'virtual:essays'
 
 export function coverSrcset(essay) {
-  const base = essay.cover.replace(/\.jpg$/, '')
+  if (!essay.cover || !essay.cover.endsWith('.jpg')) return ''
+  const base = essay.cover.slice(0, -4)
   return `${base}-344.webp 344w, ${base}-688.webp 688w, ${base}-1200.webp 1200w`
 }
 

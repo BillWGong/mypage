@@ -208,6 +208,7 @@ html[data-theme='dark'] .gh-card .gh-card-dark { opacity: 1; }
 .essays-feed a { color: var(--muted); }
 .essay-list { list-style: none; border-top: 1px solid var(--line); }
 .essay-card { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 30px; padding: 32px 0; border-bottom: 1px solid var(--line); }
+.essay-card--no-cover { grid-template-columns: minmax(0, 1fr); }
 .essay-card-cover img { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: 3px; }
 .essay-card-meta { font-family: system-ui, sans-serif; font-size: 12px; letter-spacing: .02em; color: var(--muted); }
 .essay-card h2 { margin-top: 8px; padding-top: 0; font-size: 25px; font-style: normal; font-weight: 500; line-height: 1.25; letter-spacing: -.5px; color: var(--text); }

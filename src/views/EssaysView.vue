@@ -19,10 +19,27 @@ watchEffect(() => applyHead(essaysIndexHead))
     </header>
 
     <ul class="essay-list">
-      <li v-for="work in works" :key="work.primary.translationGroup" class="essay-card">
-        <picture class="essay-card-cover">
-          <source type="image/webp" :srcset="coverSrcset(work.primary)" sizes="(max-width: 600px) calc(100vw - 48px), 220px" />
-          <img :src="work.primary.cover" :width="work.primary.coverWidth" :height="work.primary.coverHeight" alt="" loading="lazy" />
+      <li
+        v-for="work in works"
+        :key="work.primary.translationGroup"
+        class="essay-card"
+        :class="{ 'essay-card--no-cover': !work.primary.cover }"
+      >
+        <picture v-if="work.primary.cover" class="essay-card-cover">
+          <source
+            v-if="coverSrcset(work.primary)"
+            type="image/webp"
+            :srcset="coverSrcset(work.primary)"
+            sizes="(max-width: 600px) calc(100vw - 48px), 220px"
+          />
+          <img
+            :src="work.primary.cover"
+            :width="work.primary.coverWidth"
+            :height="work.primary.coverHeight"
+            :alt="work.primary.coverAlt"
+            decoding="async"
+            loading="lazy"
+          />
         </picture>
         <div class="essay-card-body">
           <p class="essay-card-meta">

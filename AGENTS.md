@@ -25,6 +25,7 @@ cd insights && npm install && npm run build   # 产物 dist/ 需复制到 backen
 
 - **设计系统**：新增前端组件必须复用 `src/style.css` 的 CSS 变量（明/暗主题）、Spectral + `system-ui` 字体、1px `var(--line)` 边框、3–6px 圆角、600px/359px 断点与 `prefers-reduced-motion`；不引入渐变、玻璃拟态、装饰卡片、第三方 UI/图表库。管理后台保持同一视觉语言。
 - **文章 canonical ID**：`src/content/essays/*.md` 的 `translationGroup` 是跨语言稳定文章 ID（评论、点赞、统计共用）；`id` 是语言版本 ID。不要用 `slug` 当主键。新增文章只需加同名 `.en.md`/`.zh.md`；后端不因文章变更重新部署，管理后台通过 `https://www.billw.top/essays/index.json` 同步标题（`articles` 表）。
+- **SEO 与分享卡片**：文章 OG / X Card / JSON-LD / sitemap 图片全部由 `scripts/essays.js` 从 front matter 自动生成，分享图优先用 `shareImage`（1200×630、1200px 宽），其次 `cover`，都没有则回退 `/og.png`；`cover` 必须配套 `coverAlt` 且尺寸与真实文件一致（构建时校验，`scripts/check-seo.js` 在每次 build 末尾验证预渲染 HTML 与图片）。
 - **双语**：现有站点 UI 为英文；新增组件使用 `src/lib/i18n.js` 最小字典，语言由路由决定（`/zh` 结尾为 `zh`）。管理后台默认中文并支持中英切换。
 - **统计口径**（详见 `backend/README.md`）：日界 `Asia/Shanghai`；PV 在页面可见 ≥1s 后上报，`eventId` 幂等 + 同访客同路径 5 秒去重；累计 UV 为 `visitor_key`（HMAC-SHA256，不存原始访客 ID、不存 IP）全周期去重；原始事件保留 90 天，聚合永久保留；不补数、不伪造历史。
 - **隐私**：不存原始 IP（仅内存限流哈希）、不使用浏览器指纹、Referrer 只存 hostname；公开接口只返回聚合值；退出统计开关为 `localStorage['billw-analytics-optout']='1'`。
