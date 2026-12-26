@@ -2,3 +2,4 @@ User-agent: *
 Allow: /
 
 Sitemap: https://www.billw.top/sitemap.xml
+Sitemap: https://www.billw.top/26/sitemap.xml
