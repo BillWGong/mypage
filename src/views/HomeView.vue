@@ -3,6 +3,7 @@ import avatar1x from '../../avatar-152.jpg'
 import avatar2x from '../../avatar-304.jpg'
 import { watchEffect } from 'vue'
 import { essays } from 'virtual:essays'
+import AnnualEntry from '../components/AnnualEntry.vue'
 import LiangMemorial from '../components/LiangMemorial.vue'
 import PageIcon from '../components/PageIcon.vue'
 import { applyHead, homeHead } from '../lib/head'
@@ -79,6 +80,7 @@ watchEffect(() => applyHead(homeHead))
     </dl>
   </section>
 
+  <AnnualEntry />
 
   <section class="section-row" aria-labelledby="work-title">
     <h2 id="work-title">things i've built</h2>
