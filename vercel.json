@@ -69,6 +69,12 @@
       ]
     },
     {
+      "source": "/26/og-cover.png",
+      "headers": [
+        { "key": "Cache-Control", "value": "public, max-age=86400, stale-while-revalidate=604800" }
+      ]
+    },
+    {
       "source": "/26/assets/(.*)",
       "headers": [
         { "key": "Cache-Control", "value": "public, max-age=86400, stale-while-revalidate=604800" }
@@ -81,5 +87,11 @@
         { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" }
       ]
     }
+  ],
+  "redirects": [
+    { "source": "/26", "destination": "/26/", "permanent": true },
+    { "source": "/26/en", "destination": "/26/en/", "permanent": true },
+    { "source": "/26/rooms/:slug", "destination": "/26/rooms/:slug/", "permanent": true },
+    { "source": "/26/en/rooms/:slug", "destination": "/26/en/rooms/:slug/", "permanent": true }
   ]
 }
