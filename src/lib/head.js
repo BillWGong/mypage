@@ -129,6 +129,17 @@ export function privacyHead(language = 'en') {
   }, language)
 }
 
+export function copyrightHead(language = 'en') {
+  return bilingualPageHead({
+    enPath: '/copyright',
+    zhPath: '/copyright/zh',
+    enTitle: `Copyright & content license — ${AUTHOR}`,
+    zhTitle: `版权与内容许可 — ${AUTHOR}`,
+    enDescription: 'How BillW Gong’s essays, photographs and site code may be shared, quoted, republished or reused, and how to request permission.',
+    zhDescription: 'BillW Gong 的文章、摄影作品与站点代码如何被分享、引用、转载或使用，以及如何申请授权。',
+  }, language)
+}
+
 export function verifyHead(language = 'en') {
   const zh = language === 'zh'
   return {
@@ -225,6 +236,7 @@ export function applyHead(head) {
   document.documentElement.lang = head.htmlLang ?? 'en'
   document.title = head.title
   setMeta('name', 'description', head.description)
+  setMeta('name', 'copyright', head.copyright)
   setMeta('name', 'author', AUTHOR)
   setMeta('name', 'robots', head.robots)
   setCanonical(head.canonical)

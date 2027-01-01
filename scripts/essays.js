@@ -28,10 +28,119 @@ const markdown = new MarkdownIt({
   breaks: false,
 })
 
+function escapeAttr(value) {
+  return String(value)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+}
+
+// Readable, stable anchors derived from the heading text itself so links keep
+// working when the article grows. CJK characters are kept as-is.
+function headingSlug(text) {
+  return (
+    text
+      .toLowerCase()
+      .replace(/['’"“”]/g, '')
+      .replace(/[^\p{L}\p{N}]+/gu, '-')
+      .replace(/^-+|-+$/g, '') || 'section'
+  )
+}
+
+function inlineText(token) {
+  let text = ''
+  for (const child of token.children ?? []) {
+    if (child.type === 'text' || child.type === 'code_inline') text += child.content
+    else if (child.type === 'softbreak' || child.type === 'hardbreak') text += ' '
+  }
+  return text.replace(/\s+/g, ' ').trim()
+}
+
+// Adds stable ids to H2/H3 (and collects the table of contents), marks
+// image-only paragraphs, and records every article image for validation.
+markdown.core.ruler.after('inline', 'essay_structure', (state) => {
+  const toc = []
+  const used = new Map()
+  const tokens = state.tokens
+  for (let index = 0; index < tokens.length; index += 1) {
+    const token = tokens[index]
+    if (token.type === 'heading_open' && (token.tag === 'h2' || token.tag === 'h3')) {
+      const text = inlineText(tokens[index + 1])
+      const base = headingSlug(text)
+      const seen = used.get(base) ?? 0
+      used.set(base, seen + 1)
+      const id = seen ? `${base}-${seen + 1}` : base
+      token.attrSet('id', id)
+      toc.push({ id, text, level: Number(token.tag.slice(1)) })
+    }
+    if (token.type === 'paragraph_open' && tokens[index + 1]?.type === 'inline') {
+      const children = (tokens[index + 1].children ?? []).filter(
+        (child) => !(child.type === 'text' && !child.content.trim()),
+      )
+      if (children.length === 1 && children[0].type === 'image') token.attrJoin('class', 'essay-figure-row')
+    }
+  }
+  state.env.toc = toc
+})
+
+// Images keep their intrinsic aspect ratio (width/height prevent layout shift),
+// stay inside the reading column, and open the photo viewer on click.
+markdown.renderer.rules.image = (tokens, idx, options, env, self) => {
+  const token = tokens[idx]
+  const src = token.attrGet('src') ?? ''
+  const alt = self.renderInlineAsText(token.children, options, env).trim()
+  const size = requirePublicImage(src, `essay image (${env.file})`)
+  const portrait = size.height > size.width
+  const first = env.images.length === 0
+  env.images.push({ src, alt, width: size.width, height: size.height })
+  const label = env.language === 'zh' ? `查看大图：${alt}` : `View image: ${alt}`
+  const attrs = [
+    `src="${escapeAttr(src)}"`,
+    `alt="${escapeAttr(alt)}"`,
+    `width="${size.width}"`,
+    `height="${size.height}"`,
+    `class="essay-image${portrait ? ' essay-image--portrait' : ''}"`,
+    portrait ? `style="--ratio:${(size.width / size.height).toFixed(4)}"` : '',
+    `loading="${first ? 'eager' : 'lazy'}"`,
+    'decoding="async"',
+  ].filter(Boolean).join(' ')
+  return `<button type="button" class="essay-figure" data-essay-figure aria-label="${escapeAttr(label)}"><img ${attrs} /></button>`
+}
+
 const LANGUAGES = {
   en: { htmlLang: 'en', label: 'English', ogLocale: 'en_US' },
   zh: { htmlLang: 'zh-CN', label: '简体中文', ogLocale: 'zh_CN' },
 }
+
+export const COPYRIGHT_PAGES = { en: '/copyright', zh: '/copyright/zh' }
+
+// Default terms for every essay. Other licenses can be opted into per essay
+// with `license:` in front matter; nothing is relicensed globally.
+const LICENSES = {
+  'all-rights-reserved': {
+    label: 'All Rights Reserved',
+    url: null,
+    notice: (year, author) => `Copyright © ${year} ${author}. All Rights Reserved.`,
+  },
+  'cc-by-4.0': {
+    label: 'CC BY 4.0',
+    url: 'https://creativecommons.org/licenses/by/4.0/',
+    notice: (year, author) => `Copyright © ${year} ${author}. Licensed under CC BY 4.0.`,
+  },
+  'cc-by-nc-4.0': {
+    label: 'CC BY-NC 4.0',
+    url: 'https://creativecommons.org/licenses/by-nc/4.0/',
+    notice: (year, author) => `Copyright © ${year} ${author}. Licensed under CC BY-NC 4.0.`,
+  },
+  'cc-by-nc-nd-4.0': {
+    label: 'CC BY-NC-ND 4.0',
+    url: 'https://creativecommons.org/licenses/by-nc-nd/4.0/',
+    notice: (year, author) => `Copyright © ${year} ${author}. Licensed under CC BY-NC-ND 4.0.`,
+  },
+}
+
+const AUTHOR_MARKS = ['human', 'none']
 
 const requiredFields = [
   'id',
@@ -152,6 +261,29 @@ function formatDate(isoDate) {
   }).format(new Date(`${isoDate}T00:00:00Z`))
 }
 
+const CJK_PATTERN = /[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]/g
+const countFormat = new Intl.NumberFormat('en-US')
+
+// Rough reading estimate from the plain text (images and markup excluded).
+function readingStats(body, language) {
+  const text = body
+    .replace(/```[\s\S]*?```/g, ' ')
+    .replace(/!\[[^\]]*\]\([^)]*\)/g, ' ')
+    .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/^#{1,6}\s+/gm, '')
+    .replace(/^>\s?/gm, '')
+    .replace(/[*_`~]/g, ' ')
+  const cjk = (text.match(CJK_PATTERN) ?? []).length
+  const words = (text.replace(CJK_PATTERN, ' ').match(/[A-Za-z0-9]+(?:['’-][A-Za-z0-9]+)*/g) ?? []).length
+  const minutes = Math.max(1, Math.round(cjk / 400 + words / 220))
+  const characters = cjk + words
+  const label =
+    language === 'zh'
+      ? `${countFormat.format(characters)} characters · ${minutes} min read`
+      : `${countFormat.format(words)} words · ${minutes} min read`
+  return { characters, words, minutes, label }
+}
+
 function buildHead(essay, versions) {
   const canonical = `${SITE_URL}${essay.path}`
   const image = `${SITE_URL}${essay.shareImage}`
@@ -169,6 +301,7 @@ function buildHead(essay, versions) {
     canonical,
     type: 'article',
     markdown: essay.markdownUrl,
+    copyright: essay.copyrightNotice,
     alternates,
     og: {
       title: essay.title,
@@ -232,6 +365,15 @@ function buildHead(essay, versions) {
         url: `${SITE_URL}${ESSAYS_PATH}`,
         name: 'Essays',
       },
+      copyrightHolder: {
+        '@type': 'Person',
+        '@id': PERSON_ID,
+        name: essay.author,
+        url: `${SITE_URL}/`,
+      },
+      copyrightYear: essay.copyrightYear,
+      copyrightNotice: essay.copyrightNotice,
+      usageInfo: essay.licenseUrl,
       ...(essay.externalLinks.length ? { sameAs: essay.externalLinks.map((link) => link.url) } : {}),
     },
   }
@@ -334,11 +476,33 @@ export function loadEssays() {
       const shareAlt =
         (typeof meta.shareAlt === 'string' && meta.shareAlt) || coverAlt || DEFAULT_SHARE_ALT[meta.language]
 
+      // Copyright terms are opt-in per essay; every essay defaults to
+      // "all rights reserved" and links to the site's copyright page.
+      const licenseKey = typeof meta.license === 'string' && meta.license ? meta.license : 'all-rights-reserved'
+      const license = LICENSES[licenseKey]
+      if (!license) throw new Error(`${file}: unknown license "${licenseKey}"`)
+      const copyrightYear = Number(meta.publishedAt.slice(0, 4))
+      const copyrightNotice = license.notice(copyrightYear, meta.author)
+      const copyrightPath = license.url ? '' : COPYRIGHT_PAGES[meta.language]
+      const licenseUrl = license.url || `${SITE_URL}${copyrightPath}`
+
+      const authorMark = meta.authorMark === undefined ? 'human' : meta.authorMark
+      if (!AUTHOR_MARKS.includes(authorMark)) {
+        throw new Error(`${file}: "authorMark" must be one of ${AUTHOR_MARKS.join(', ')}`)
+      }
+      if (meta.writing !== undefined && meta.writing !== 'human-only') {
+        throw new Error(`${file}: "writing" only supports "human-only"`)
+      }
+
       const copyFooter = [
         `Published: ${meta.publishedAt}`,
         `Official edition: ${SITE_URL}${essayPath}`,
+        copyrightNotice,
         ...(externalLinks.length ? ['Also published on:', ...externalLinks.map((link) => `- ${link.label}: ${link.url}`)] : []),
       ].join('\n')
+
+      const env = { file, language: meta.language, images: [], toc: [] }
+      const html = markdown.render(body, env)
 
       return {
         id: meta.id,
@@ -354,6 +518,18 @@ export function loadEssays() {
         publishedAt: meta.publishedAt,
         updatedAt: meta.updatedAt ?? meta.publishedAt,
         dateLabel: formatDate(meta.publishedAt),
+        updatedLabel: formatDate(meta.updatedAt ?? meta.publishedAt),
+        copyrightYear,
+        copyrightNotice,
+        license: licenseKey,
+        licenseLabel: license.label,
+        licenseUrl,
+        copyrightPath,
+        authorMark,
+        writing: meta.writing ?? '',
+        readingLabel: readingStats(body, meta.language).label,
+        toc: env.toc,
+        images: env.images,
         cover,
         coverAlt,
         coverWidth: coverImage?.width ?? 0,
@@ -369,7 +545,7 @@ export function loadEssays() {
         path: essayPath,
         markdownPath,
         markdownUrl: `${SITE_URL}${markdownPath}`,
-        html: markdown.render(body),
+        html,
         raw,
         copyText: `${raw.trimEnd()}\n\n---\n\n${copyFooter}\n`,
       }

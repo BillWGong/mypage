@@ -50,13 +50,18 @@ watchEffect(() => applyHead(essaysIndexHead))
           </h2>
           <p class="essay-card-description">{{ work.primary.description }}</p>
           <p class="essay-card-languages">
-            <RouterLink
-              v-for="version in work.versions"
-              :key="version.id"
-              :to="version.path"
-              :hreflang="version.htmlLang"
-              :lang="version.htmlLang"
-            >{{ version.languageLabel }}</RouterLink>
+            <template v-if="work.versions.length > 1">
+              <RouterLink
+                v-for="version in work.versions"
+                :key="version.id"
+                :to="version.path"
+                :hreflang="version.htmlLang"
+                :lang="version.htmlLang"
+              >{{ version.languageLabel }}</RouterLink>
+            </template>
+            <span v-else class="essay-card-language-note" lang="en">
+              {{ work.primary.language === 'zh' ? 'Chinese only' : 'English only' }}
+            </span>
           </p>
         </div>
       </li>

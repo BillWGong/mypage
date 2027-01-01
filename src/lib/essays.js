@@ -37,3 +37,17 @@ export function essayWorks() {
     }))
     .sort((a, b) => b.primary.publishedAt.localeCompare(a.primary.publishedAt))
 }
+
+// Neighbouring works in publication order, preferring the edition in the
+// reader's current language so single-language essays never lead to a dead end.
+export function adjacentEssays(essay) {
+  const works = essayWorks()
+  const index = works.findIndex((work) => work.primary.translationGroup === essay.translationGroup)
+  if (index === -1) return { previous: null, next: null }
+  const pick = (work) => {
+    if (!work) return null
+    const target = work.versions.find((version) => version.language === essay.language) ?? work.primary
+    return { title: target.title, path: target.path, htmlLang: target.htmlLang }
+  }
+  return { previous: pick(works[index + 1]), next: pick(works[index - 1]) }
+}

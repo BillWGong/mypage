@@ -2,7 +2,8 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { AUTHOR, ESSAYS_PATH, FEED_PATH, SITE_URL, loadEssays } from './essays.js'
-import { accountHead, guestbookHead, homeHead, notFoundHead, ownerHead, privacyHead, verifyHead } from '../src/lib/head.js'
+import { qrSvg } from './qr.js'
+import { accountHead, copyrightHead, guestbookHead, homeHead, notFoundHead, ownerHead, privacyHead, verifyHead } from '../src/lib/head.js'
 
 const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const distDir = path.join(projectRoot, 'dist')
@@ -32,6 +33,7 @@ function renderHead(head) {
 
   if (head.description) tags.push(`<meta name="description" content="${escapeHtml(head.description)}" />`)
   if (head.robots) tags.push(`<meta name="robots" content="${escapeHtml(head.robots)}" />`)
+  if (head.copyright) tags.push(`<meta name="copyright" content="${escapeHtml(head.copyright)}" />`)
   if (head.canonical) tags.push(`<link rel="canonical" href="${escapeHtml(head.canonical)}" />`)
   if (head.markdown) {
     tags.push(
@@ -130,6 +132,8 @@ const pages = [
   { url: '/guestbook/zh', head: guestbookHead('zh'), modules: ['src/views/GuestbookView.vue'], output: 'guestbook/zh/index.html' },
   { url: '/privacy', head: privacyHead('en'), modules: ['src/views/PrivacyView.vue'], output: 'privacy/index.html' },
   { url: '/privacy/zh', head: privacyHead('zh'), modules: ['src/views/PrivacyView.vue'], output: 'privacy/zh/index.html' },
+  { url: '/copyright', head: copyrightHead('en'), modules: ['src/views/CopyrightView.vue'], output: 'copyright/index.html' },
+  { url: '/copyright/zh', head: copyrightHead('zh'), modules: ['src/views/CopyrightView.vue'], output: 'copyright/zh/index.html' },
   { url: '/verify', head: verifyHead('en'), modules: ['src/views/VerifyView.vue'], output: 'verify/index.html' },
   { url: '/verify/zh', head: verifyHead('zh'), modules: ['src/views/VerifyView.vue'], output: 'verify/zh/index.html' },
   { url: '/account', head: accountHead('en'), modules: ['src/views/AccountView.vue'], output: 'account/index.html' },
@@ -144,6 +148,8 @@ for (const page of pages) {
 
 for (const essay of essays) {
   writeFile(essay.markdownPath.slice(1), essay.raw)
+  // QR code for the canonical URL, generated at build time next to the page.
+  writeFile(`${essay.path.slice(1)}/qr.svg`, qrSvg(`${SITE_URL}${essay.path}`))
 }
 
 function escapeXml(value) {
@@ -179,6 +185,7 @@ const feed = `<?xml version="1.0" encoding="UTF-8"?>
     <title>${escapeXml(AUTHOR)} — Essays</title>
     <link>${SITE_URL}${ESSAYS_PATH}</link>
     <description>Essays by ${escapeXml(AUTHOR)}, in English and Simplified Chinese.</description>
+    <copyright>Copyright © ${new Date().getFullYear()} ${escapeXml(AUTHOR)}. All Rights Reserved.</copyright>
     <atom:link href="${SITE_URL}${FEED_PATH}" rel="self" type="application/rss+xml" />
     <lastBuildDate>${new Date(`${latestUpdate}T12:00:00+08:00`).toUTCString()}</lastBuildDate>
 ${feedItems}
@@ -204,11 +211,12 @@ const sitemapEntries = [
 ]
 
 for (const essay of essays) {
-  const versions = essays.filter((candidate) => candidate.translationGroup === essay.translationGroup)
-  const alternates = versions
+  // Mirror the page head: only languages that exist, plus x-default pointing
+  // at a real edition (English when present, otherwise the Chinese original).
+  const alternates = essay.head.alternates
     .map(
-      (version) =>
-        `\n    <xhtml:link rel="alternate" hreflang="${escapeXml(version.htmlLang)}" href="${SITE_URL}${version.path}" />`,
+      (alternate) =>
+        `\n    <xhtml:link rel="alternate" hreflang="${escapeXml(alternate.hreflang)}" href="${escapeXml(alternate.href)}" />`,
     )
     .join('')
   const imagePath = essay.cover || essay.shareImage
@@ -229,6 +237,7 @@ for (const essay of essays) {
 for (const page of [
   { en: '/guestbook', zh: '/guestbook/zh' },
   { en: '/privacy', zh: '/privacy/zh' },
+  { en: '/copyright', zh: '/copyright/zh' },
 ]) {
   sitemapEntries.push(`  <url>
     <loc>${SITE_URL}${page.en}</loc>
@@ -288,6 +297,7 @@ const llms = `# ${AUTHOR}
 - [Essays](${SITE_URL}${ESSAYS_PATH}): All essays, with English and Simplified Chinese editions.
 - [Guestbook](${SITE_URL}/guestbook): Public guestbook with English and Simplified Chinese pages.
 - [Privacy](${SITE_URL}/privacy): How anonymous page-view statistics and interactions handle data.
+- [Copyright](${SITE_URL}/copyright): How essays, photographs and code may be shared, quoted or reused (English and Simplified Chinese).
 - [Essays RSS feed](${SITE_URL}${FEED_PATH}): Single feed covering every essay version.
 - [Essay index (JSON)](${SITE_URL}${ESSAYS_PATH}/index.json): Machine-readable map of every edition, its Markdown file and external publications.
 
@@ -312,6 +322,8 @@ const llmsFullSections = essays.map((essay) => {
     `- Official URL: ${SITE_URL}${essay.path}`,
     `- Markdown: ${essay.markdownUrl}`,
     `- Published: ${essay.publishedAt}`,
+    `- Copyright: ${essay.copyrightNotice}`,
+    `- License: ${essay.licenseUrl}`,
   ]
 
   if (essay.externalLinks.length) {

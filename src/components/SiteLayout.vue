@@ -13,6 +13,7 @@ const inGuestbook = computed(() => route.path === '/guestbook' || route.path ===
 const lang = computed(() => routeLanguage(route))
 const guestbookPath = computed(() => (lang.value === 'zh' ? '/guestbook/zh' : '/guestbook'))
 const privacyPath = computed(() => (lang.value === 'zh' ? '/privacy/zh' : '/privacy'))
+const copyrightPath = computed(() => (lang.value === 'zh' ? '/copyright/zh' : '/copyright'))
 const accountPath = computed(() => (lang.value === 'zh' ? '/account/zh' : '/account'))
 </script>
 
@@ -40,6 +41,7 @@ const accountPath = computed(() => (lang.value === 'zh' ? '/account/zh' : '/acco
       <SiteStats />
       <span class="build-credit" lang="en">Proudly built with Vue 3 and Vite.</span>
       <span class="footer-links">
+        <RouterLink :to="copyrightPath">{{ t(lang, 'footer.copyright') }}</RouterLink>
         <RouterLink :to="privacyPath">{{ t(lang, 'footer.privacy') }}</RouterLink>
         <a href="https://billw.top">billw.top<PageIcon name="external" /></a>
       </span>

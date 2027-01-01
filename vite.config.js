@@ -2,7 +2,8 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
-import { essayFiles, loadEssays } from './scripts/essays.js'
+import { SITE_URL, essayFiles, loadEssays } from './scripts/essays.js'
+import { qrSvg } from './scripts/qr.js'
 
 const virtualId = 'virtual:essays'
 const resolvedVirtualId = '\0' + virtualId
@@ -51,6 +52,15 @@ function essaysRoutes() {
     configureServer(server) {
       server.middlewares.use((request, response, next) => {
         const url = request.url?.split('?')[0]
+        // QR codes are written next to each prerendered essay at build time;
+        // serve them on the fly during development.
+        if (url?.endsWith('/qr.svg')) {
+          const essay = loadEssays().essays.find((item) => `${item.path}/qr.svg` === url)
+          if (!essay) return next()
+          response.setHeader('Content-Type', 'image/svg+xml; charset=utf-8')
+          response.end(qrSvg(`${SITE_URL}${essay.path}`))
+          return
+        }
         if (!url?.endsWith('.md')) return next()
 
         const essay = loadEssays().essays.find((item) => item.markdownPath === url)
@@ -69,6 +79,15 @@ function essaysRoutes() {
         const file = path.join(outDir, decodeURIComponent(url), 'index.html')
         if (file.startsWith(outDir + path.sep) && fs.existsSync(file)) {
           request.url = `${url.replace(/\/$/, '')}/index.html`
+          return next()
+        }
+        // Match static hosting (Vercel): unknown routes serve the prerendered 404 page.
+        const notFound = path.join(outDir, '404.html')
+        if (!path.extname(url) && fs.existsSync(notFound)) {
+          response.statusCode = 404
+          response.setHeader('Content-Type', 'text/html; charset=utf-8')
+          fs.createReadStream(notFound).pipe(response)
+          return
         }
         next()
       })

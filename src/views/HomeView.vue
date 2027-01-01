@@ -2,15 +2,18 @@
 import avatar1x from '../../avatar-152.jpg'
 import avatar2x from '../../avatar-304.jpg'
 import { watchEffect } from 'vue'
-import { essays } from 'virtual:essays'
 import AnnualEntry from '../components/AnnualEntry.vue'
 import LiangMemorial from '../components/LiangMemorial.vue'
 import PageIcon from '../components/PageIcon.vue'
+import { essayWorks } from '../lib/essays'
 import { applyHead, homeHead } from '../lib/head'
 
-const recentEssays = essays.filter(essay => essay.language === 'en').slice(0, 2).map(essay => ({
-  ...essay,
-  chinese: essays.find(other => other.translationGroup === essay.translationGroup && other.language === 'zh'),
+// Latest works by publication date, whatever language they were written in:
+// bilingual works lead with English and link the Chinese edition, while a
+// Chinese-only essay links straight to its Chinese page.
+const recentEssays = essayWorks().slice(0, 2).map(work => ({
+  ...work.primary,
+  other: work.versions.find(version => version.id !== work.primary.id) ?? null,
 }))
 
 const facts = [
@@ -111,7 +114,8 @@ watchEffect(() => applyHead(homeHead))
     <div>
       <p v-for="essay in recentEssays" :key="essay.id" class="recent-essay">
         <RouterLink class="project-link" :to="essay.path">{{ essay.title }}</RouterLink>
-        <RouterLink v-if="essay.chinese" :to="essay.chinese.path" lang="zh-CN" :aria-label="essay.chinese.title">简体中文</RouterLink>
+        <RouterLink v-if="essay.other" class="recent-essay-alt" :to="essay.other.path" :lang="essay.other.htmlLang" :aria-label="essay.other.title">{{ essay.other.languageLabel }}</RouterLink>
+        <span v-else-if="essay.language === 'zh'" class="recent-essay-alt" lang="en">Chinese only</span>
       </p>
       <p class="project-links"><RouterLink to="/essays">All essays →</RouterLink></p>
     </div>

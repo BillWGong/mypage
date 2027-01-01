@@ -299,6 +299,8 @@ function resolveRoutePage(route) {
     '/guestbook/zh': 'zh',
     '/privacy': 'en',
     '/privacy/zh': 'zh',
+    '/copyright': 'en',
+    '/copyright/zh': 'zh',
   }
   if (Object.prototype.hasOwnProperty.call(fixed, path)) return { path, language: fixed[path] }
   return null
@@ -361,7 +363,10 @@ export function initAnalytics(router) {
     else disarm()
   })
 
-  router.afterEach((to) => {
+  router.afterEach((to, from) => {
+    // In-page jumps (table of contents, section links) keep the same path and
+    // must not count as a second page view.
+    if (from?.matched?.length && to.path === from.path) return
     disarm()
     const info = resolveRoutePage(to)
     if (!info) {

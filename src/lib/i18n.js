@@ -6,7 +6,16 @@ const messages = {
     'annual.enter': 'Enter the exhibition',
     'annual.aria': '26:SELECTED — BillW’s 2026 annual selections',
     'footer.privacy': 'Privacy',
+    'footer.copyright': 'Copyright',
     'footer.account': 'Account',
+    'essay.contents': 'Contents',
+    'essay.closeContents': 'Close contents',
+    'essay.backToTop': 'Back to top',
+    'essay.tocAria': 'Article contents',
+    'viewer.label': 'Image viewer',
+    'viewer.close': 'Close image viewer',
+    'viewer.prev': 'Previous image',
+    'viewer.next': 'Next image',
     'footer.views': '{n} views',
     'footer.visitors': '{n} visitors',
     'stats.views': '{n} reads',
@@ -186,7 +195,16 @@ const messages = {
     'annual.enter': '进入展览',
     'annual.aria': '26:SELECTED — BillW 的 2026 年度精选',
     'footer.privacy': '隐私',
+    'footer.copyright': '版权',
     'footer.account': '账户',
+    'essay.contents': '目录',
+    'essay.closeContents': '关闭目录',
+    'essay.backToTop': '返回顶部',
+    'essay.tocAria': '文章目录',
+    'viewer.label': '图片查看',
+    'viewer.close': '关闭图片查看',
+    'viewer.prev': '上一张',
+    'viewer.next': '下一张',
     'footer.views': '{n} 次浏览',
     'footer.visitors': '{n} 位访客',
     'stats.views': '{n} 次阅读',
@@ -375,7 +393,7 @@ export function t(lang, key, params) {
 // Language of new localized UI follows the route convention used by essays.
 export function routeLanguage(route) {
   const path = route?.path || (typeof window !== 'undefined' ? window.location.pathname : '/')
-  if (path === '/guestbook/zh' || path === '/privacy/zh' || path === '/account/zh' || path === '/verify/zh') return 'zh'
+  if (path === '/guestbook/zh' || path === '/privacy/zh' || path === '/copyright/zh' || path === '/account/zh' || path === '/verify/zh') return 'zh'
   if (path.startsWith('/essays/') && path.endsWith('/zh')) return 'zh'
   return 'en'
 }

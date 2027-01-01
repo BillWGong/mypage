@@ -2,7 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { AUTHOR, ESSAYS_PATH, SITE_URL, imageSize, loadEssays } from './essays.js'
-import { homeHead } from '../src/lib/head.js'
+import { copyrightHead, homeHead } from '../src/lib/head.js'
 
 // Validates the prerendered HTML that crawlers receive. Runs after every build
 // so new essays fail the build instead of shipping broken social cards.
@@ -166,6 +166,12 @@ function checkPage(page) {
         expect(image?.url === head.og.image, `${label}: JSON-LD image.url mismatch`)
         expect(image?.width === head.og.imageWidth && image?.height === head.og.imageHeight, `${label}: JSON-LD image dimensions mismatch`)
         expect(image?.caption === head.og.imageAlt, `${label}: JSON-LD image.caption mismatch`)
+        expect(parsed.inLanguage === essay.htmlLang, `${label}: JSON-LD inLanguage ${parsed.inLanguage} != ${essay.htmlLang}`)
+        expect(parsed.copyrightNotice === essay.copyrightNotice, `${label}: JSON-LD copyrightNotice mismatch`)
+        expect(parsed.copyrightYear === essay.copyrightYear, `${label}: JSON-LD copyrightYear mismatch`)
+        expect(parsed.copyrightHolder?.name === essay.author, `${label}: JSON-LD copyrightHolder mismatch`)
+        expect(parsed.usageInfo === essay.licenseUrl, `${label}: JSON-LD usageInfo mismatch`)
+        expect(metaValues(metas, 'name', 'copyright')[0] === essay.copyrightNotice, `${label}: meta copyright mismatch`)
       }
     }
   }
@@ -186,6 +192,8 @@ function checkPage(page) {
 const pages = [
   { output: 'index.html', head: homeHead, label: 'home' },
   { output: `${ESSAYS_PATH.slice(1)}/index.html`, head: indexHead, label: 'essays index' },
+  { output: 'copyright/index.html', head: copyrightHead('en'), label: 'copyright en' },
+  { output: 'copyright/zh/index.html', head: copyrightHead('zh'), label: 'copyright zh' },
   ...essays.map((essay) => ({
     output: `${essay.path.slice(1)}/index.html`,
     head: essay.head,
@@ -195,6 +203,47 @@ const pages = [
 ]
 
 for (const page of pages) checkPage(page)
+
+// Per-essay structure: hreflang only for editions that exist, heading anchors,
+// body images with intrinsic sizes and the build-time QR code.
+for (const essay of essays) {
+  const label = `essay ${essay.language}:${essay.slug}`
+  const versions = essays.filter((candidate) => candidate.translationGroup === essay.translationGroup)
+  const alternates = essay.head.alternates
+  const languages = alternates.filter((item) => item.hreflang !== 'x-default').map((item) => item.hreflang).sort()
+  const expectedLanguages = versions.map((version) => version.htmlLang).sort()
+  expect(languages.join(',') === expectedLanguages.join(','), `${label}: hreflang must only list existing editions (${languages} vs ${expectedLanguages})`)
+  const defaultVersion = versions.find((version) => version.language === 'en') ?? versions[0]
+  expect(
+    alternates.find((item) => item.hreflang === 'x-default')?.href === `${SITE_URL}${defaultVersion.path}`,
+    `${label}: x-default must point to a real edition`,
+  )
+  if (versions.length === 1 && essay.language === 'zh') {
+    expect(!alternates.some((item) => item.hreflang === 'en'), `${label}: Chinese-only essay must not declare an English hreflang`)
+  }
+
+  const html = fs.readFileSync(path.join(distDir, `${essay.path.slice(1)}/index.html`), 'utf8')
+  for (const item of essay.toc) {
+    expect(html.includes(`id="${item.id}"`), `${label}: missing heading anchor #${item.id}`)
+  }
+  const ids = essay.toc.map((item) => item.id)
+  expect(new Set(ids).size === ids.length, `${label}: duplicate heading anchors`)
+
+  const figureImages = [...html.matchAll(/<img\s[^>]*class="essay-image[^"]*"[^>]*>/g)].map((match) => match[0])
+  expect(figureImages.length === essay.images.length, `${label}: rendered ${figureImages.length} body images, expected ${essay.images.length}`)
+  essay.images.forEach((image, index) => {
+    const tag = figureImages[index] ?? ''
+    expect(tag.includes(`src="${image.src}"`), `${label}: body image #${index + 1} out of order (${image.src})`)
+    expect(decode(/alt="([^"]*)"/.exec(tag)?.[1] ?? '') === image.alt, `${label}: body image #${index + 1} alt mismatch`)
+    expect(tag.includes(`width="${image.width}"`) && tag.includes(`height="${image.height}"`), `${label}: body image #${index + 1} missing intrinsic size`)
+    expect(tag.includes(`loading="${index === 0 ? 'eager' : 'lazy'}"`), `${label}: body image #${index + 1} loading strategy mismatch`)
+    expect(tag.includes('decoding="async"'), `${label}: body image #${index + 1} must use async decoding`)
+    expect(fs.existsSync(path.join(distDir, image.src.slice(1))), `${label}: body image missing from dist: ${image.src}`)
+  })
+
+  const qr = path.join(distDir, essay.path.slice(1), 'qr.svg')
+  expect(fs.existsSync(qr) && fs.readFileSync(qr, 'utf8').includes('<svg'), `${label}: QR code missing from dist`)
+}
 
 // Sitemap: every edition must be listed with its localized image entry.
 const escapeXml = (value) =>
