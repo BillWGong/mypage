@@ -486,7 +486,9 @@ export function loadEssays() {
       const copyrightPath = license.url ? '' : COPYRIGHT_PAGES[meta.language]
       const licenseUrl = license.url || `${SITE_URL}${copyrightPath}`
 
-      const authorMark = meta.authorMark === undefined ? 'human' : meta.authorMark
+      // Opt-in only: every essay stays unmarked unless it explicitly asks for
+      // the human-author mark in its front matter.
+      const authorMark = meta.authorMark === undefined ? 'none' : meta.authorMark
       if (!AUTHOR_MARKS.includes(authorMark)) {
         throw new Error(`${file}: "authorMark" must be one of ${AUTHOR_MARKS.join(', ')}`)
       }

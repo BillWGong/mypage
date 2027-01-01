@@ -700,6 +700,7 @@ footer svg { width: 12px; height: 12px; }
 .colophon-title { font-family: 'Spectral', 'Songti SC', 'STSong', 'Noto Serif SC', Georgia, serif; font-size: 22px; font-weight: 600; line-height: 1.3; letter-spacing: -.3px; color: var(--text); text-wrap: pretty; }
 .colophon-url { margin-top: 6px; font-size: 12px; line-height: 1.5; letter-spacing: .01em; color: var(--muted); overflow-wrap: anywhere; }
 .colophon-main { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 20px; margin-top: 20px; padding-top: 18px; border-top: 1px solid var(--line); }
+.colophon-main--no-mark { grid-template-columns: minmax(0, 1fr); }
 .colophon-facts { display: grid; gap: 7px; margin: 0; font-size: 13px; line-height: 1.5; }
 .colophon-row { display: grid; grid-template-columns: 88px minmax(0, 1fr); gap: 10px; align-items: baseline; }
 .colophon-row dt { color: var(--muted); }

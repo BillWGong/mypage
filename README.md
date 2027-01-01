@@ -25,7 +25,7 @@ npm run preview
 ## 修改内容
 
 - `src/views/HomeView.vue`：个人介绍、项目、近况、联系方式；项目列表在 `projects` 数组中，`featured: true` 为主推项目。
-- `src/content/essays/*.md`：Essays 正文与 front matter，是文章页面、Markdown 输出、RSS、llms 文件和列表的唯一数据源。新增文章时添加 `.en.md`、`.zh.md` 或只添加其中一种即可；`externalLinks` 维护外部发表地址。目录由 H2/H3 自动生成，图片查看器、分享与二维码自动启用。可选 front matter：`embed: "ring"` 在第一个二级标题前嵌入 `RingDemo`；`authorMark: human|none` 控制文章末尾的真人作者标识（默认 `human`）；`license` 默认 `all-rights-reserved`，也可设为 `cc-by-4.0`、`cc-by-nc-4.0` 或 `cc-by-nc-nd-4.0`；`writing: human-only` 仅在全文确由人工撰写时使用。独立作者标识文件为 `public/brand/human-author.svg`。
+- `src/content/essays/*.md`：Essays 正文与 front matter，是文章页面、Markdown 输出、RSS、llms 文件和列表的唯一数据源。新增文章时添加 `.en.md`、`.zh.md` 或只添加其中一种即可；`externalLinks` 维护外部发表地址。目录由 H2/H3 自动生成，图片查看器、分享与二维码自动启用。可选 front matter：`embed: "ring"` 在第一个二级标题前嵌入 `RingDemo`；`authorMark: human|none` 控制文章末尾的真人作者标识（默认 `none`，只有明确写 `human` 才显示）；`license` 默认 `all-rights-reserved`，也可设为 `cc-by-4.0`、`cc-by-nc-4.0` 或 `cc-by-nc-nd-4.0`；`writing: human-only` 仅在全文确由人工撰写时使用。独立作者标识文件为 `public/brand/human-author.svg`。
 - `scripts/essays.js`：解析 front matter、渲染正文、生成 SEO 结构化数据。
 - `scripts/prerender.js`：生产构建后预渲染页面并生成 `/essays/*.md`、`/essays/feed.xml`、`/essays/index.json`、`sitemap.xml`、`llms.txt`、`llms-full.txt`。
 - `scripts/indexnow.js`：`npm run indexnow` 向 IndexNow 提交本站公开页面。

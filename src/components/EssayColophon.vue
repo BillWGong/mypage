@@ -22,7 +22,7 @@ const canonical = computed(() => props.essay.head?.canonical ?? '')
         <p class="colophon-url">{{ canonical }}</p>
       </div>
 
-      <div class="colophon-main">
+      <div class="colophon-main" :class="{ 'colophon-main--no-mark': essay.authorMark !== 'human' }">
         <dl class="colophon-facts">
           <div class="colophon-row">
             <dt>Author</dt>
